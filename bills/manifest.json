@@ -1,0 +1,502 @@
+{
+ "rows": 1000000,
+ "check": 20000,
+ "columns": [
+  "due",
+  "paid",
+  "visits",
+  "cents a visit",
+  "members",
+  "note"
+ ],
+ "scenario": {
+  "raise": 0,
+  "big line": 50000
+ },
+ "first_month": 24276,
+ "months": 48,
+ "programs": [
+  {
+   "program": "paid on time",
+   "export": "k_paid_on_time",
+   "inputs": [
+    "due",
+    "paid"
+   ],
+   "gives": "on time",
+   "kind": "bits",
+   "says": "whether {1} was paid on time",
+   "about": "Is before and not on days (same steps as the workbench row).",
+   "steps": [
+    {
+     "name": "due",
+     "word": "field",
+     "args": "bill|\"due\""
+    },
+    {
+     "name": "paid",
+     "word": "field",
+     "args": "bill|\"paid\""
+    },
+    {
+     "name": "late",
+     "word": "is before",
+     "args": "due|paid"
+    },
+    {
+     "name": "on time",
+     "word": "not",
+     "args": "late"
+    }
+   ]
+  },
+  {
+   "program": "pay month",
+   "export": "k_pay_month",
+   "inputs": [
+    "paid"
+   ],
+   "gives": "month",
+   "kind": "col",
+   "says": "the month {1} was paid",
+   "about": "Month of a day; the dashboard's key lane.",
+   "steps": [
+    {
+     "name": "paid",
+     "word": "field",
+     "args": "bill|\"paid\""
+    },
+    {
+     "name": "month",
+     "word": "month of",
+     "args": "paid"
+    }
+   ]
+  },
+  {
+   "program": "cost per member",
+   "export": "k_cost_per_member",
+   "inputs": [
+    "visits",
+    "cents a visit",
+    "members"
+   ],
+   "gives": "per member",
+   "kind": "col",
+   "says": "the cost per member of {1}",
+   "about": "Times and divided by. Fractions, zero members and products too big for the lane are held (fork option fraction-lane is still open).",
+   "steps": [
+    {
+     "name": "visits",
+     "word": "field",
+     "args": "bill|\"visits\""
+    },
+    {
+     "name": "cents",
+     "word": "field",
+     "args": "bill|\"cents a visit\""
+    },
+    {
+     "name": "members",
+     "word": "field",
+     "args": "bill|\"members\""
+    },
+    {
+     "name": "total",
+     "word": "times",
+     "args": "visits|cents"
+    },
+    {
+     "name": "per member",
+     "word": "divided by",
+     "args": "total|members"
+    }
+   ]
+  },
+  {
+   "program": "on time or noted",
+   "export": "k_on_time_or_noted",
+   "inputs": [
+    "due",
+    "paid",
+    "note"
+   ],
+   "gives": "ok",
+   "kind": "bits",
+   "says": "whether {1} was paid on time or has a note",
+   "about": "Any of: held only when no known yes decides it.",
+   "steps": [
+    {
+     "name": "due",
+     "word": "field",
+     "args": "bill|\"due\""
+    },
+    {
+     "name": "paid",
+     "word": "field",
+     "args": "bill|\"paid\""
+    },
+    {
+     "name": "late",
+     "word": "is before",
+     "args": "due|paid"
+    },
+    {
+     "name": "on time",
+     "word": "not",
+     "args": "late"
+    },
+    {
+     "name": "note",
+     "word": "field",
+     "args": "bill|\"note\""
+    },
+    {
+     "name": "blank",
+     "word": "is empty",
+     "args": "note"
+    },
+    {
+     "name": "noted",
+     "word": "not",
+     "args": "blank"
+    },
+    {
+     "name": "ok",
+     "word": "any of",
+     "args": "on time|noted"
+    }
+   ]
+  },
+  {
+   "program": "what-if bill",
+   "export": "k_what_if_bill",
+   "inputs": [
+    "visits",
+    "cents a visit",
+    "raise"
+   ],
+   "gives": "billed",
+   "kind": "col",
+   "says": "the bill for {1} if each visit cost more",
+   "about": "Plus then times. The raise comes from the what-if slider as a scenario lane, so every drag re-runs the whole program over every row.",
+   "steps": [
+    {
+     "name": "visits",
+     "word": "field",
+     "args": "bill|\"visits\""
+    },
+    {
+     "name": "cents",
+     "word": "field",
+     "args": "bill|\"cents a visit\""
+    },
+    {
+     "name": "raise",
+     "word": "field",
+     "args": "bill|\"raise\""
+    },
+    {
+     "name": "new cents",
+     "word": "plus",
+     "args": "cents|raise"
+    },
+    {
+     "name": "billed",
+     "word": "times",
+     "args": "visits|new cents"
+    }
+   ]
+  },
+  {
+   "program": "is big",
+   "export": "k_is_big",
+   "inputs": [
+    "visits",
+    "cents a visit",
+    "big line"
+   ],
+   "gives": "big",
+   "kind": "bits",
+   "says": "whether {1} is at least the big-bill line",
+   "about": "Times then at least. The line comes from the measure slider: changing a rule's number re-runs the rule over every row. (A grace-days rule was the first pick, but Derpish has no word for a day plus some days yet: see findings.)",
+   "steps": [
+    {
+     "name": "visits",
+     "word": "field",
+     "args": "bill|\"visits\""
+    },
+    {
+     "name": "cents",
+     "word": "field",
+     "args": "bill|\"cents a visit\""
+    },
+    {
+     "name": "line",
+     "word": "field",
+     "args": "bill|\"big line\""
+    },
+    {
+     "name": "total",
+     "word": "times",
+     "args": "visits|cents"
+    },
+    {
+     "name": "big",
+     "word": "at least",
+     "args": "total|line"
+    }
+   ]
+  }
+ ],
+ "busters": [
+  {
+   "id": "B1",
+   "share": "0.03",
+   "buster": "never paid (yet): no paid day",
+   "stresses": "held month, held on-time",
+   "what the dashboard should do": "Show the rows in a held bar and a held rug, never drop them or count them as late."
+  },
+  {
+   "id": "B2",
+   "share": "0.02",
+   "buster": "no due day",
+   "stresses": "held on-time",
+   "what the dashboard should do": "Held on-time; the month still counts, since it comes from the paid day."
+  },
+  {
+   "id": "B3",
+   "share": "0.002",
+   "buster": "year typo: paid in the 1920s",
+   "stresses": "a month far outside the window; a 'paid before due' that is really a typo",
+   "what the dashboard should do": "Land in an outside-the-window bar, and count as on time (Derpish has no rule that doubts it): a finding, not a fix."
+  },
+  {
+   "id": "B4",
+   "share": "0.001",
+   "buster": "paid in 2099",
+   "stresses": "a far-future month",
+   "what the dashboard should do": "Outside-the-window bar; late."
+  },
+  {
+   "id": "B5",
+   "share": "0.05",
+   "buster": "paid before it was due",
+   "stresses": "negative lag",
+   "what the dashboard should do": "On time; the scatter shows it below the zero line."
+  },
+  {
+   "id": "B6",
+   "share": "0.01",
+   "buster": "zero members",
+   "stresses": "divided by nothing",
+   "what the dashboard should do": "Cost per member held; never a divide-by-zero crash or infinity."
+  },
+  {
+   "id": "B7",
+   "share": "0.005",
+   "buster": "negative members (a reversal coded as a count)",
+   "stresses": "a sign nobody expects",
+   "what the dashboard should do": "Cost per member answers a negative number, as the interpreter does: shown, not hidden."
+  },
+  {
+   "id": "B8",
+   "share": "0.005",
+   "buster": "visits in the wrong unit (x100000)",
+   "stresses": "products past 32 bits",
+   "what the dashboard should do": "Held at the lane edge in WebAssembly, where the interpreter answers a big number: counted apart as lane-edge holds, never a wrapped wrong answer."
+  },
+  {
+   "id": "B9",
+   "share": "0.01",
+   "buster": "refunds as negative cents",
+   "stresses": "negative money",
+   "what the dashboard should do": "Bills go negative; what-if totals add them as they are."
+  },
+  {
+   "id": "B10",
+   "share": "0.01",
+   "buster": "spaces-only note",
+   "stresses": "blank text",
+   "what the dashboard should do": "Counts as no note (one blank code)."
+  },
+  {
+   "id": "B11",
+   "share": "0.02",
+   "buster": "no note at all",
+   "stresses": "missing text",
+   "what the dashboard should do": "Counts as no note, as the interpreter does."
+  },
+  {
+   "id": "B12",
+   "share": "0.01",
+   "buster": "paid on the due day itself",
+   "stresses": "a tie",
+   "what the dashboard should do": "On time (is before is strict)."
+  },
+  {
+   "id": "B13",
+   "share": "0.01",
+   "buster": "exact duplicate of the row before",
+   "stresses": "no identity key",
+   "what the dashboard should do": "Counted twice: the dashboard can't tell without a key. A finding for the semantic layer, not hidden."
+  }
+ ],
+ "dashboard": [
+  {
+   "tile": "months",
+   "shows": "bills by the month they were paid",
+   "program": "pay month",
+   "measure": "count by on time / late / held",
+   "interaction": "click or drag months to filter the rest",
+   "feeds": "status|whatif|big|scatter"
+  },
+  {
+   "tile": "status",
+   "shows": "on time / late / held",
+   "program": "paid on time",
+   "measure": "count",
+   "interaction": "click a slice to filter the rest",
+   "feeds": "months|whatif|big|scatter"
+  },
+  {
+   "tile": "whatif",
+   "shows": "billed per month if each visit cost more",
+   "program": "what-if bill",
+   "measure": "add up (held rows counted apart)",
+   "interaction": "the raise slider re-runs the program on every drag",
+   "feeds": ""
+  },
+  {
+   "tile": "big",
+   "shows": "share of big bills per month",
+   "program": "is big",
+   "measure": "count of yes / known",
+   "interaction": "the big-bill line slider re-runs the rule on every drag",
+   "feeds": ""
+  },
+  {
+   "tile": "scatter",
+   "shows": "every bill: due day across, days to pay up",
+   "program": "paid on time",
+   "measure": "one mark a row (held rows on a rug)",
+   "interaction": "brush a box to filter the rest",
+   "feeds": "months|status|whatif|big"
+  },
+  {
+   "tile": "notes",
+   "shows": "on time or has a note",
+   "program": "on time or noted",
+   "measure": "count yes / no / held",
+   "interaction": "none (a held-rule example: any of)",
+   "feeds": ""
+  },
+  {
+   "tile": "cost",
+   "shows": "cost per member",
+   "program": "cost per member",
+   "measure": "known / held (fractions and zero members)",
+   "interaction": "none (shows what the lane holds)",
+   "feeds": ""
+  }
+ ],
+ "ux": [
+  {
+   "take": "A",
+   "name": "Night cockpit",
+   "feel": "dense, dark, instrument panel",
+   "panels": "right rail that pops out; the viz keeps 70% of the width",
+   "controls": "sliders with tick detents, keyboard steps",
+   "marks": "WebGL points with additive glow; held as hatched amber",
+   "motion": "short eased pulses on change, a sweep line on recalculation",
+   "sound": "soft ticks on detents (muted by default)"
+  },
+  {
+   "take": "B",
+   "name": "Paper garden",
+   "feel": "light, roomy, tactile cards",
+   "panels": "floating cards at the bottom right that fold to chips; the viz is full width",
+   "controls": "big round knobs you drag in a circle, plus arrow keys",
+   "marks": "canvas density raster; held as grey dots in a gutter",
+   "motion": "spring-y card lift, a ripple from the changed tile",
+   "sound": "wooden clicks (muted by default)"
+  }
+ ],
+ "rounds": [
+  {
+   "round": "1",
+   "ask": "Find where the held bills hide: get the held share of what's shown above 50%",
+   "metric": "held_share",
+   "op": ">=",
+   "target": "0.5",
+   "tolerance": "",
+   "min_shown": "0",
+   "hint": "Held bills are counted apart, never dropped. One bar on the months chart is striped.",
+   "control": "months"
+  },
+  {
+   "round": "2",
+   "ask": "Set the big-bill line so half the known bills are big",
+   "metric": "big_share",
+   "op": "near",
+   "target": "0.5",
+   "tolerance": "0.02",
+   "min_shown": "0",
+   "hint": "Drag the big-bill line. Every drag re-runs the rule over every bill.",
+   "control": "big line"
+  },
+  {
+   "round": "3",
+   "ask": "Brush a patch that is half on time and half late, holding 2% of all bills or more",
+   "metric": "on_share",
+   "op": "near",
+   "target": "0.5",
+   "tolerance": "0.03",
+   "min_shown": "0.02",
+   "hint": "On-time bills sit low and late ones high: find the seam.",
+   "control": "brush"
+  },
+  {
+   "round": "4",
+   "ask": "Show only the slowest-paid tenth of all bills",
+   "metric": "shown",
+   "op": "near",
+   "target": "0.1",
+   "tolerance": "0.01",
+   "min_shown": "0",
+   "hint": "Brush down from the top of the scatter; the meter fills as you get close.",
+   "control": "brush"
+  },
+  {
+   "round": "5",
+   "ask": "Raise the cost per visit until the bill total grows by a fifth",
+   "metric": "total_growth",
+   "op": ">=",
+   "target": "1.2",
+   "tolerance": "",
+   "min_shown": "0",
+   "hint": "The what-if rule reads the raise lane for every bill at once.",
+   "control": "raise"
+  }
+ ],
+ "exports": [
+  "k_paid_on_time",
+  "k_pay_month",
+  "k_cost_per_member",
+  "k_on_time_or_noted",
+  "k_what_if_bill",
+  "k_is_big",
+  "derpish_tally",
+  "dense_keys",
+  "sel_plane",
+  "state_bytes",
+  "state_lane",
+  "grab"
+ ],
+ "bytes": {
+  "bills.bin": 25750012,
+  "bills.bin.gz": 7782444,
+  "derpish.wasm": 8448,
+  "bills.wasm": 25750052
+ }
+}

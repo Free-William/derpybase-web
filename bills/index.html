@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A million bills, live in the tab: Derpish on WebAssembly</title>
+<meta name="claude:search" content="A dashboard of a million invented bills that recalculates in the browser tab on every click and drag. Rules written as plain-English rows are compiled to WebAssembly; a scatter of every bill, monthly bars, what-if and threshold sliders, and held rows shown apart. Two interface takes: a dark cockpit and a light paper garden.">
+<style>
+:root { --bg:#0e1420; --panel:#151d2c; --ink:#e7edf7; --mute:#94a3b8; --line:#26324a; --yes:#2fd3b3; --no:#ff7a6b; --held:#f2b84b; --dim:#3a4660; --accent:#7aa2ff; --radius:10px; --font:"Segoe UI", system-ui, sans-serif; }
+body.takeB { --bg:#f6f2ea; --panel:#fffdf8; --ink:#1f2430; --mute:#5d6577; --line:#e2dccd; --yes:#167f6c; --no:#c4452f; --held:#a86c00; --dim:#d8d2c4; --accent:#3d5bd9; --radius:18px; --font:Georgia, "Iowan Old Style", serif; }
+:root { --rail:30%; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.4 var(--font); }
+a { color: var(--accent); }
+header { display:flex; gap:12px; align-items:center; padding:8px 14px; border-bottom:1px solid var(--line); }
+header h1 { font-size:15px; margin:0; font-weight:600; }
+header .sub { color:var(--mute); font-size:12px; }
+header .spacer { flex:1; }
+button, .chip { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:999px;
+  padding:4px 10px; cursor:pointer; transition: transform .12s ease-out, border-color .12s, background .12s; }
+button:hover { border-color:var(--accent); transform: translateY(-1px); }
+button:active { transform: translateY(1px) scale(.98); }
+button[aria-pressed="true"] { background:var(--accent); color:#fff; border-color:var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { position:relative; height:calc(100% - 46px); display:flex; }
+#viz { position:relative; flex:1; min-width:0; }
+#gl, #cv { position:absolute; inset:0; width:100%; height:100%; }
+#svgwrap { position:absolute; inset:0; }
+#axes { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#brush { position:absolute; border:1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); display:none; pointer-events:none; }
+#rail { width:var(--rail); min-width:320px; max-width:460px; border-left:1px solid var(--line); overflow:auto; padding:10px; display:flex; flex-direction:column; gap:10px;
+  transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .25s; }
+#rail.folded { transform: translateX(calc(100% - 28px)); opacity:.55; }
+body.takeB #rail { position:absolute; right:14px; bottom:14px; width:auto; max-width:min(760px, 56vw); min-width:0; border:none; overflow:visible;
+  flex-direction:row; flex-wrap:wrap-reverse; justify-content:flex-end; align-items:flex-end; padding:0; background:none; pointer-events:none; }
+body.takeB #rail > * { pointer-events:auto; }
+body.takeB #rail.folded { transform:none; opacity:1; }
+.tile { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:8px 10px; position:relative;
+  transition: box-shadow .2s, transform .2s cubic-bezier(.3,1.6,.5,1); }
+body.takeB .tile { width:236px; box-shadow: 0 6px 18px rgba(60,40,10,.12); }
+body.takeB .tile:hover { transform: translateY(-3px) rotate(-.3deg); box-shadow: 0 10px 26px rgba(60,40,10,.18); }
+body.takeB .tile.folded > :not(h3) { display:none; }
+body.takeB .tile.folded { width:auto; }
+.tile h3 { margin:0 0 4px; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--mute); display:flex; gap:6px; align-items:center; cursor:default; }
+body.takeB .tile h3 { text-transform:none; letter-spacing:0; font-size:14px; color:var(--ink); cursor:pointer; }
+.tile h3 .src { margin-left:auto; font-size:10px; text-transform:none; letter-spacing:0; color:var(--accent); cursor:help; border-bottom:1px dotted; }
+.tile .big { font-size:22px; font-weight:600; font-variant-numeric: tabular-nums; }
+.tile .small { font-size:11px; color:var(--mute); }
+.pulse { animation: pulse .45s ease-out; }
+@keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
+.ripple { animation: ripple .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes ripple { 0% { transform: scale(1); } 40% { transform: scale(1.025); } 100% { transform: scale(1); } }
+svg text { fill: var(--mute); font-size:10px; font-family: var(--font); }
+.bar { cursor:pointer; transition: opacity .15s; }
+.bar:hover { opacity:.8; }
+.legend { display:flex; gap:10px; font-size:11px; color:var(--mute); flex-wrap:wrap; }
+.sw { display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin-right:3px; }
+.sw.held { background: repeating-linear-gradient(45deg, var(--held) 0 2px, transparent 2px 4px); border:1px solid var(--held); }
+input[type=range] { width:100%; accent-color: var(--accent); }
+.knob { width:64px; height:64px; border-radius:50%; background: radial-gradient(circle at 35% 30%, #fff, #e9e1cf 60%, #cfc5ad);
+  box-shadow: inset 0 -3px 6px rgba(0,0,0,.15), 0 3px 8px rgba(60,40,10,.2); position:relative; cursor:grab; touch-action:none; flex:none; }
+.knob::after { content:""; position:absolute; left:50%; top:6px; width:4px; height:14px; margin-left:-2px; border-radius:2px; background:var(--accent);
+  transform-origin: 2px 26px; transform: rotate(var(--angle, -135deg)); }
+.knobrow { display:flex; gap:10px; align-items:center; }
+#status { position:absolute; left:12px; bottom:34px; font-size:12px; color:var(--mute); background:color-mix(in srgb, var(--bg) 80%, transparent); padding:4px 8px; border-radius:8px; max-width:60%; }
+#tip { position:fixed; pointer-events:none; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-size:12px; max-width:320px; display:none; z-index:9; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+#check { font-size:12px; }
+#check.ok { color: var(--yes); } #check.bad { color: var(--no); }
+.timing { font: 11px/1.3 ui-monospace, monospace; color:var(--mute); white-space:pre; }
+.sweep { position:absolute; top:0; bottom:0; left:-10px; width:2px; background:var(--accent); opacity:.0; pointer-events:none; }
+.sweep.go { animation: sweep .5s ease-out; }
+@keyframes sweep { from { left:0; opacity:.7; } to { left:100%; opacity:0; } }
+#game { border-color: var(--accent); }
+#game .ask { font-size:15px; font-weight:600; margin:2px 0 6px; }
+#game .meter { height:10px; border-radius:6px; background:var(--line); overflow:hidden; position:relative; }
+#game .meter i { position:absolute; inset:0 auto 0 0; background:var(--accent); transition: width .15s ease-out; }
+#game .meter b { position:absolute; top:-2px; bottom:-2px; width:2px; background:var(--ink); }
+#game.won { animation: won .6s ease-out; }
+@keyframes won { 0% { transform:scale(1); } 40% { transform:scale(1.03); box-shadow:0 0 0 6px color-mix(in srgb, var(--yes) 45%, transparent); } 100% { transform:scale(1); } }
+body.takeB #game { border-radius:24px; border-width:2px; }
+body.takeB #game .meter { height:16px; border-radius:10px; }
+@media (prefers-reduced-motion: reduce) { *, *::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>A million bills, live in the tab</h1>
+  <span class="sub" id="sub">Derpish rules compiled to WebAssembly. Every drag re-runs them over every row.</span>
+  <span class="spacer"></span>
+  <span class="chip" title="Each mark drawn by">marks:
+    <button data-draw="webgl" aria-pressed="true">WebGL</button><button data-draw="canvas" aria-pressed="false">Canvas</button><button data-draw="svg" aria-pressed="false">SVG (20k cap)</button></span>
+  <button id="play" title="A game made of this dashboard: rounds from rounds.csv, against the clock">Play</button>
+  <button id="take" title="Switch between the two interface takes">Take B: Paper garden</button>
+  <button id="fold" title="Fold the panel away">Fold panel</button>
+</header>
+<main>
+  <section id="viz" aria-label="Every bill: due day across, days to pay up">
+    <canvas id="gl"></canvas><canvas id="cv" hidden></canvas><div id="svgwrap" hidden></div>
+    <svg id="axes"></svg><div id="brush"></div><div class="sweep" id="sweep"></div>
+    <div id="status">Loading...</div>
+  </section>
+  <aside id="rail" aria-label="Dashboard tiles"></aside>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+"use strict";
+const P = new URLSearchParams(location.search);
+const T0 = performance.now();
+const bench = { marks: {}, steps: [], env: { ua: navigator.userAgent, cores: navigator.hardwareConcurrency, dpr: devicePixelRatio, mem_gb: navigator.deviceMemory || null } };
+window.__bench = bench;
+const $ = s => document.querySelector(s);
+const fmt = n => n.toLocaleString("en-US");
+const SYN = "https://github.com/Free-William/Derpybase/blob/master/docs/33-how-we-make-synthetic-data.md";
+let M, ex, mem, n, nw, repeat = +(P.get("repeat") || 1);
+const L = {};                       // lanes: name -> byte offset in WebAssembly memory
+const prog = {};                    // program -> {yes, known, val} offsets
+const u8 = () => new Uint8Array(mem.buffer), i32 = () => new Int32Array(mem.buffer), u32 = () => new Uint32Array(mem.buffer);
+function mark(name) { bench.marks[name] = +(performance.now() - T0).toFixed(1); }
+function step(kind, ms) { bench.steps.push(Object.assign({ kind }, ms)); }
+
+// ---------- sound: the shared feel.js engine (off by default; its header button turns it on and remembers) ----------
+function cue(name, i) { if (window.FEEL) FEEL.play(name, i == null ? undefined : { i }); }
+
+// ---------- load ----------
+async function fetchBytes(url) {
+  const t = performance.now(); const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status);
+  const b = new Uint8Array(await r.arrayBuffer()); return [b, performance.now() - t];
+}
+async function wasmBytes(url) {    // a module whose memory starts with the bytes (build.py as_wasm)
+  const t = performance.now(); const { instance } = await WebAssembly.instantiateStreaming(fetch(url), {});
+  return [new Uint8Array(instance.exports.memory.buffer), performance.now() - t];
+}
+async function load() {
+  M = await (await fetch("manifest.json")).json();
+  const [wbytes, wms] = await fetchBytes("derpish.wasm");
+  const t1 = performance.now();
+  const { instance } = await WebAssembly.instantiate(wbytes, {});
+  ex = instance.exports; mem = ex.memory;
+  const compile_ms = performance.now() - t1;
+  let raw, fetch_ms, inflate_ms = 0, how = P.get("data") || "gz";
+  if (how === "gz" && !(await fetch("bills.bin.gz", { method: "HEAD" }).then(r => r.ok, () => false))) how = "wasm";   // hosts that serve only known types
+  const gz = how === "gz" && "DecompressionStream" in window;
+  if (how === "wasm") { [raw, fetch_ms] = await wasmBytes("bills.wasm"); }
+  else if (gz) {
+    const t = performance.now(); const [z, zms] = await fetchBytes("bills.bin.gz");
+    if (z[0] === 0x1f && z[1] === 0x8b) {    // a host may already have unzipped it on the way
+      const t2 = performance.now(); raw = new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); inflate_ms = performance.now() - t2;
+    } else raw = z;
+    fetch_ms = performance.now() - t;
+  } else [raw, fetch_ms] = await fetchBytes("bills.bin");
+  mark("fetched");
+  const dv = new DataView(raw.buffer, raw.byteOffset);
+  const n0 = dv.getInt32(4, true), k = dv.getInt32(8, true), nw0 = Math.ceil(n0 / 64);
+  n = n0 * repeat; nw = Math.ceil(n / 64);
+  const t2 = performance.now();
+  // every lane lives in WebAssembly memory; allocate them all first (memory may grow), then fill
+  const lane = name => { L[name] = ex.grab(nw * 256); L[name + "?"] = ex.grab(nw * 8); };
+  M.columns.forEach(lane); Object.keys(M.scenario).forEach(lane);
+  L.tag = ex.grab(n + 64); L.key = ex.grab(nw * 256); L.ones = ex.grab(nw * 8); L.zero = ex.grab(nw * 256);
+  for (const p of M.programs) prog[p.program] = { yes: ex.grab(nw * 8), known: ex.grab(nw * 8), val: ex.grab(nw * 256) };
+  for (const nm of ["fM", "fS", "fB", "m1", "m2", "m3", "m4", "tmp"]) L[nm] = ex.grab(nw * 8);
+  L.picked = ex.grab(64); L.out = ex.grab(8 * 64 * 4); L.slane = ex.grab(nw * 256); L.held = ex.grab(64); L.state = ex.grab(n + 64);
+  let off = 12; const U = u8();
+  for (const c of M.columns) {
+    const vb = nw0 * 256, kb = nw0 * 8;
+    for (let r = 0; r < repeat; r++) {          // ?repeat=k tiles the same rows k times, to measure scale only
+      U.set(raw.subarray(off, off + n0 * 4), L[c] + r * n0 * 4);
+      copyBits(raw.subarray(off + vb, off + vb + kb), L[c + "?"], r * n0, n0);
+    }
+    off += vb + kb;
+  }
+  for (let r = 0; r < repeat; r++) U.set(raw.subarray(off, off + n0), L.tag + r * n0);
+  raw = null;
+  fillOnes(L.ones);
+  M.start = Object.assign({}, M.scenario);
+  for (const s in M.scenario) setScenario(s, M.scenario[s]);
+  const copy_ms = performance.now() - t2;
+  mark("in memory");
+  // run every program once
+  const t3 = performance.now(); const per = {};
+  for (const p of M.programs) { const t = performance.now(); run(p); per[p.program] = +(performance.now() - t).toFixed(2); }
+  ex.dense_keys(n, prog["pay month"].val, prog["pay month"].known, M.first_month, M.months, L.key);
+  const run_ms = performance.now() - t3;
+  mark("programs ran");
+  bench.load = { rows: n, repeat, tally: KEYED ? "keyed" : "planes", bytes: M.bytes, data: how, gz, fetch_ms: r2(fetch_ms), inflate_ms: r2(inflate_ms), wasm_fetch_ms: r2(wms), compile_ms: r2(compile_ms),
+    copy_ms: r2(copy_ms), run_all_ms: r2(run_ms), per_program_ms: per, wasm_mb: r2(mem.buffer.byteLength / 2 ** 20),
+    js_heap_mb: performance.memory ? r2(performance.memory.usedJSHeapSize / 2 ** 20) : null };
+}
+const r2 = x => Math.round(x * 100) / 100;
+function copyBits(src, dst, startRow, rows) {       // bit planes at a row offset (a multiple of 64 when repeat tiles 1M)
+  if (startRow % 64 === 0) { u8().set(src.subarray(0, Math.ceil(rows / 64) * 8), dst + startRow / 8); return; }
+  const W = u32(), S = new Uint32Array(src.buffer, src.byteOffset, src.byteLength / 4);
+  for (let i = 0; i < rows; i++) if (S[i >> 5] >>> (i & 31) & 1) { const j = startRow + i; W[(dst >> 2) + (j >> 5)] |= 1 << (j & 31); }
+}
+function fillOnes(at) { const W = u32(); const w = at >> 2; W.fill(0xffffffff, w, w + nw * 2); const tail = n % 64;
+  if (tail) { W[w + nw * 2 - 2] = tail >= 32 ? 0xffffffff : (2 ** tail - 1) >>> 0; W[w + nw * 2 - 1] = tail > 32 ? (2 ** (tail - 32) - 1) >>> 0 : 0; } }
+function setScenario(s, v) { i32().fill(v, L[s] >> 2, (L[s] >> 2) + n); fillOnes(L[s + "?"]); }
+function run(p) {
+  const a = []; for (const c of p.inputs) a.push(L[c], L[c + "?"]);
+  const o = prog[p.program]; ex[p.export](...a, n, o.yes, o.known, o.val);
+}
+
+// ---------- the interpreter check, in the tab ----------
+async function check() {
+  const b = bench.load.data === "wasm" ? (await wasmBytes("expect.wasm"))[0] : new Uint8Array(await (await fetch("expect.bin")).arrayBuffer()); const S = M.check;
+  const res = {}; let at = 0;
+  for (const p of M.programs) {
+    const st = b.subarray(at, at + S); const val = new Float64Array(b.slice(at + S, at + S + 8 * S).buffer); at += 9 * S;
+    if (p.inputs.some(k => k in M.start && M.scenario[k] !== M.start[k])) { res[p.program] = { skipped: true, rows: S }; continue; }
+    const o = prog[p.program], W = u32(), V = i32(); let agree = 0, edge = 0, wrong = 0, held = 0, own = 0;
+    for (let i = 0; i < S; i++) {
+      const known = W[(o.known >> 2) + (i >> 5)] >>> (i & 31) & 1, yes = W[(o.yes >> 2) + (i >> 5)] >>> (i & 31) & 1;
+      const want = st[i];
+      if (want === 2 || want >= 4) held++;
+      if (want >= 4) { (known && yes === want - 4) ? own++ : wrong++; continue; }
+      if (!known) { if (want === 2) agree++; else edge++; continue; }
+      if (p.kind === "bits") { (want === yes) ? agree++ : wrong++; }
+      else { (want === 3 && val[i] === V[(o.val >> 2) + i]) ? agree++ : wrong++; }
+    }
+    res[p.program] = { agree, lane_edge_holds: edge, own_rule: own, wrong, interpreter_held: held, rows: S };
+  }
+  bench.check = res;
+  const R = Object.values(res).filter(r => !r.skipped), skipped = Object.keys(res).filter(k => res[k].skipped);
+  const bad = R.reduce((s, r) => s + r.wrong, 0), edges = R.reduce((s, r) => s + r.lane_edge_holds, 0), owns = R.reduce((s, r) => s + r.own_rule, 0);
+  const el = $("#check"); el.className = bad ? "bad" : "ok";
+  el.textContent = bad ? `${fmt(bad)} answers differ from the Derpish interpreter.` :
+    `Checked in this tab: the first ${fmt(S)} rows of ${skipped.length ? R.length + " of " + M.programs.length : "all " + M.programs.length} programs give the interpreter's answers` + (edges ? `; ${fmt(edges)} more are held at a lane edge where the interpreter answers` : "") + (owns ? `; ${fmt(owns)} are decided by "any of"'s own rule where today's interpreter gives up (its fix is PR 525)` : "") + ". Never a different answer." + (skipped.length ? ` Not rechecked: ${skipped.join(", ")} (a slider has moved; the interpreter's answers are for the starting values).` : "");
+  mark("checked");
+}
+
+// ---------- filters and tallies ----------
+const F = { months: new Set(), status: new Set(), brush: null };
+function popcount(at) { const W = u32(); let c = 0; for (let w = at >> 2, e = w + nw * 2; w < e; w++) { let v = W[w]; v -= v >>> 1 & 0x55555555; v = (v & 0x33333333) + (v >>> 2 & 0x33333333); c += ((v + (v >>> 4) & 0xF0F0F0F) * 0x1010101) >>> 24; } return c; }
+function planeOp(out, f, a, b, c) {   // bit planes as 32-bit words; f gets one word of each plane
+  const W = u32(), o = out >> 2, A = a >> 2, B = b >> 2, C = (c || 0) >> 2, e = nw * 2;
+  if (c != null) for (let w = 0; w < e; w++) W[o + w] = f(W[A + w], W[B + w], W[C + w]);
+  else for (let w = 0; w < e; w++) W[o + w] = f(W[A + w], W[B + w]);
+}
+function monthPlane() {
+  if (!F.months.size) { u8().copyWithin(L.fM, L.ones, L.ones + nw * 8); return; }
+  const U = u8(); U.fill(0, L.picked, L.picked + 64); for (const m of F.months) U[L.picked + m] = 1;
+  ex.sel_plane(n, L.key, L.picked, L.fM);
+}
+function statusPlane() {
+  const o = prog["paid on time"];
+  if (!F.status.size) { u8().copyWithin(L.fS, L.ones, L.ones + nw * 8); return; }
+  const on = F.status.has("on"), late = F.status.has("late"), held = F.status.has("held");
+  planeOp(L.fS, (y, k, a) => (on ? y & k : 0) | (late ? ~y & k : 0) | (held ? ~k & a : 0), o.yes, o.known, L.ones);
+}
+let lag = null, dueDay = null;
+function brushPlane() {
+  if (!F.brush) { u8().copyWithin(L.fB, L.ones, L.ones + nw * 8); return; }
+  const { x0, x1, y0, y1 } = F.brush, W = u32(), f = L.fB >> 2; W.fill(0, f, f + nw * 2);
+  const dk = L["due?"] >> 2, pk = L["paid?"] >> 2;
+  for (let i = 0; i < n; i++) {
+    const ok = (W[dk + (i >> 5)] >>> (i & 31) & 1) && (W[pk + (i >> 5)] >>> (i & 31) & 1);
+    const x = dueDay[i], y = lag[i];
+    if (ok && x >= x0 && x <= x1 && y >= y0 && y <= y1) W[f + (i >> 5)] |= 1 << (i & 31);
+  }
+}
+function tally(yesAt, valAt) {      // per month pile: the backends.csv r_tally row, with known = every row (held rows were split off already)
+  const piles = M.months + 2; const U = u8(); U.fill(0, L.out, L.out + 8 * piles); U.fill(0, L.held, L.held + piles);
+  ex.derpish_tally(n, L.key, 0, 1, yesAt, L.ones, valAt || 0, L.out, L.held);
+  const O = new BigInt64Array(mem.buffer, L.out, piles); return Array.from(O, Number);
+}
+
+const KEYED = P.get("tally") !== "planes";   // fork studio-million-tally: keyed chosen, planes kept
+function tallyKeyed(pileAt, piles) {   // counts per pile and state (0 filtered out, 1 yes, 2 no, 3 held), one pass
+  const U = u8(); U.fill(0, L.out, L.out + 8 * piles * 4); U.fill(0, L.held, L.held + piles);
+  ex.derpish_tally(n, pileAt, L.slane, 4, 0, L.ones, 0, L.out, L.held);
+  const O = new BigInt64Array(mem.buffer, L.out, piles * 4); return Array.from({ length: piles }, (_, p) => [0, 1, 2, 3].map(s => Number(O[p * 4 + s])));
+}
+// ---------- tiles ----------
+const rail = $("#rail"), tiles = {};
+function tileEl(id, title, program) {
+  const d = document.createElement("div"); d.className = "tile"; d.id = "t-" + id;
+  const p = M.programs.find(q => q.program === program);
+  const h = document.createElement("h3"); h.tabIndex = 0; h.textContent = title;
+  if (p) { const sp = document.createElement("span"); sp.className = "src"; sp.tabIndex = 0; sp.dataset.tip = srcTip(p); sp.textContent = "from rows: " + program; h.appendChild(sp); }
+  const body = document.createElement("div"); body.className = "body"; d.append(h, body);
+  d.querySelector("h3").addEventListener("click", () => { if (document.body.classList.contains("takeB")) d.classList.toggle("folded"); });
+  if (document.body.classList.contains("takeB") && ["about", "cost", "notes", "timing"].includes(id)) d.classList.add("folded");
+  rail.appendChild(d); tiles[id] = d; return d.querySelector(".body");
+}
+function srcTip(p) { return `Derpish program "${p.program}": ${p.says}\n` + p.steps.map(s => `· ${s.name} = ${s.word} ${s.args.replace(/bill\|/g, "").replace(/"/g, "")}`).join("\n") + `\n${p.about}\nLowered to WebAssembly from the rows; data synthetic.`; }
+function flash(id) { const t = tiles[id]; if (!t) return; const c = document.body.classList.contains("takeB") ? "ripple" : "pulse"; t.classList.remove(c); void t.offsetWidth; t.classList.add(c); }
+function monthLabel(m) { const v = M.first_month + m; return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][v % 12] + " " + String(Math.floor(v / 12)).slice(2); }
+
+function buildTiles() {
+  const b0 = tileEl("about", "What you're looking at");
+  b0.innerHTML = `<div class="small">${fmt(n)} invented bills${repeat > 1 ? ` (the same ${fmt(n / repeat)} repeated ${repeat}x, for scale only)` : ""}, with ${M.busters.length} kinds of awkward rows planted on purpose (<a href="${SYN}" target="_blank" rel="noopener">how we make synthetic data</a>). Every number below is worked out by Derpish rules compiled to WebAssembly, right here in the tab. <b>Held</b> means a rule couldn't work a row out (something missing, or too big for the lane); held rows are counted and drawn, never dropped.</div><div id="check" class="small">Checking against the interpreter...</div>
+  <div class="legend"><span><i class="sw" style="background:var(--yes)"></i>on time</span><span><i class="sw" style="background:var(--no)"></i>late</span><span><i class="sw held"></i>held</span><span><i class="sw" style="background:var(--dim)"></i>filtered out</span></div>`;
+  tileEl("months", "Bills by month paid", "pay month").innerHTML = `<svg id="mchart" width="100%" height="110" role="img" aria-label="Bills by month paid"></svg><div class="small" id="mnote">Click a month to filter; shift-click to add. The two end bars are paid outside 2023-26 and no paid day (held).</div>`;
+  tileEl("status", "Paid on time?", "paid on time").innerHTML = `<div id="schips" class="legend"></div>`;
+  const w = tileEl("whatif", "What if each visit cost more?", "what-if bill");
+  w.innerHTML = `<div class="ctl"></div><div class="big" id="wtotal">-</div><div class="small" id="wnote"></div><svg id="wchart" width="100%" height="60"></svg>`;
+  addControl(w.querySelector(".ctl"), "raise", "raise per visit", 0, 20000, 500, v => "+$" + (v / 100).toFixed(0));
+  const bg = tileEl("big", "Share of big bills", "is big");
+  bg.innerHTML = `<div class="ctl"></div><div class="big" id="btotal">-</div><div class="small" id="bnote"></div><svg id="bchart" width="100%" height="60"></svg>`;
+  addControl(bg.querySelector(".ctl"), "big line", "big-bill line", 10000, 2000000, 10000, v => "$" + fmt(Math.round(v / 100)));
+  tileEl("notes", "On time, or has a note", "on time or noted").innerHTML = `<div id="nchips" class="legend"></div><div class="small">Any of: a known yes on either side decides, even when the other side is held. Today&rsquo;s interpreter holds those instead (its fix is PR 525), so they are counted apart.</div>`;
+  tileEl("cost", "Cost per member", "cost per member").innerHTML = `<div id="cchips" class="legend"></div><div class="small">Divided by holds fractions and zero members; the lane has no fractions yet (open fork option: fraction-lane).</div>`;
+  tileEl("timing", "Speed, this tab").innerHTML = `<div class="timing" id="tm"></div><p><button id="runbench">Run the speed test (about 20 s)</button> <button id="copybench" hidden>Copy results</button></p><div class="timing" id="bsum"></div>`;
+  $("#runbench").addEventListener("click", async () => { $("#runbench").disabled = true; $("#runbench").textContent = "Running..."; bench.steps = []; await runBench();
+    $("#bsum").textContent = summary(); $("#copybench").hidden = false; $("#runbench").disabled = false; $("#runbench").textContent = "Run it again"; });
+  $("#copybench").addEventListener("click", () => navigator.clipboard.writeText(JSON.stringify(bench)).then(() => $("#copybench").textContent = "Copied", () => $("#copybench").textContent = "Copy refused here"));
+}
+const sliders = {};
+function addControl(host, scen, label, lo, hi, stepv, show) {
+  const B = document.body.classList.contains("takeB");
+  const id = "c-" + scen.replace(/\W/g, "");
+  host.innerHTML = B ? `<div class="knobrow"><div class="knob" id="${id}" role="slider" tabindex="0" aria-label="${label}" aria-valuemin="${lo}" aria-valuemax="${hi}"></div><div><div class="small">${label}</div><div class="big" id="${id}-v"></div></div></div>`
+    : `<label class="small" for="${id}">${label}: <b id="${id}-v"></b></label><input type="range" id="${id}" min="${lo}" max="${hi}" step="${stepv}">`;
+  const el = host.querySelector("#" + id), out = host.querySelector("#" + id + "-v");
+  const set = (v, quiet) => {     // snaps to the same grid as the range input's min and step
+    v = Math.max(lo, Math.min(hi, lo + Math.round((v - lo) / stepv) * stepv)); const changed = v !== M.scenario[scen];
+    M.scenario[scen] = v; out.textContent = show(v); el.setAttribute("aria-valuenow", v); el.setAttribute("aria-valuetext", show(v));
+    if (B) el.style.setProperty("--angle", (-135 + 270 * (v - lo) / (hi - lo)) + "deg"); else el.value = v;
+    if (changed && !quiet) { cue("mark", Math.round(7 * (v - lo) / (hi - lo))); timed("slider " + scen, () => scenarioChanged(scen)); }
+  };
+  if (B) {
+    let drag = false;
+    el.addEventListener("pointerdown", e => { drag = true; el.setPointerCapture(e.pointerId); });
+    el.addEventListener("pointerup", () => drag = false);
+    el.addEventListener("pointermove", e => { if (!drag) return; const r = el.getBoundingClientRect();
+      let a = Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) * 180 / Math.PI; a = Math.max(-135, Math.min(135, a));
+      set(lo + (a + 135) / 270 * (hi - lo)); });
+    el.addEventListener("keydown", e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); set(M.scenario[scen] + d * stepv * (e.shiftKey ? 10 : 1)); } });
+  } else el.addEventListener("input", () => set(+el.value));
+  sliders[scen] = set; set(M.scenario[scen], true);
+}
+
+// ---------- recompute: every interaction lands here ----------
+function scenarioChanged(scen) {
+  const t = performance.now();
+  setScenario(scen, M.scenario[scen]);
+  const p = M.programs.find(q => q.inputs.includes(scen)); run(p);
+  const run_ms = performance.now() - t;
+  return refresh(scen === "raise" ? "whatif" : "big", { kernel_ms: run_ms, kind: scen });
+}
+let last = {};
+function refresh(changed, extra = {}) {
+  const t0 = performance.now();
+  monthPlane(); statusPlane(); brushPlane();
+  const t1 = performance.now();
+  const on = prog["paid on time"];
+  // months tile: every filter but its own
+  planeOp(L.m1, (s, b) => s & b, L.fS, L.fB);
+  let mOn, mLate, mHeld, sOn, sLate, sHeld;
+  planeOp(L.m2, (a, b) => a & b, L.fM, L.fB);
+  if (KEYED) {      // fork option keyed-tally: a state lane, then one r_tally pass per tile with key = state
+    ex.state_lane(n, on.yes, on.known, L.m1, L.slane); const c = tallyKeyed(L.key, M.months + 2);
+    mOn = c.map(r => r[1]); mLate = c.map(r => r[2]); mHeld = c.map(r => r[3]);
+    ex.state_lane(n, on.yes, on.known, L.m2, L.slane); [[, sOn, sLate, sHeld]] = tallyKeyed(L.zero, 1);
+  } else {
+    planeOp(L.tmp, (m, y, k) => m & y & k, L.m1, on.yes, on.known); mOn = tally(L.tmp);
+    planeOp(L.tmp, (m, y, k) => m & ~y & k, L.m1, on.yes, on.known); mLate = tally(L.tmp);
+    planeOp(L.tmp, (m, k) => m & ~k, L.m1, on.known); mHeld = tally(L.tmp);
+    planeOp(L.tmp, (m, y, k) => m & y & k, L.m2, on.yes, on.known); sOn = popcount(L.tmp);
+    planeOp(L.tmp, (m, y, k) => m & ~y & k, L.m2, on.yes, on.known); sLate = popcount(L.tmp);
+    planeOp(L.tmp, (m, k) => m & ~k, L.m2, on.known); sHeld = popcount(L.tmp);
+  }
+  // everything else: all filters
+  planeOp(L.m3, (a, b, c) => a & b & c, L.fM, L.fS, L.fB);
+  const wb = prog["what-if bill"]; planeOp(L.tmp, (m, k) => m & k, L.m3, wb.known); const wSum = tally(L.tmp, wb.val), wN = popcount(L.tmp);
+  planeOp(L.tmp, (m, k) => m & ~k, L.m3, wb.known); const wHeld = popcount(L.tmp);
+  const bp = prog["is big"]; planeOp(L.tmp, (m, y, k) => m & y & k, L.m3, bp.yes, bp.known); const bYes = tally(L.tmp);
+  planeOp(L.tmp, (m, k) => m & k, L.m3, bp.known); const bKnown = tally(L.tmp);
+  planeOp(L.tmp, (m, k) => m & ~k, L.m3, bp.known); const bHeld = popcount(L.tmp);
+  const np = prog["on time or noted"]; const nc = triple(np);
+  planeOp(L.tmp, (m, y, k) => m & y & k, L.m3, np.yes, np.known); planeOp(L.tmp, (t, k) => t & ~k, L.tmp, on.known); const nOwn = popcount(L.tmp);
+  nc[0][1] -= nOwn; nc.splice(1, 0, ["yes by any of's own rule", nOwn, "--accent"]);
+  const cp = prog["cost per member"]; planeOp(L.tmp, (m, k) => m & k, L.m3, cp.known); const cK = popcount(L.tmp);
+  planeOp(L.tmp, (m, k) => m & ~k, L.m3, cp.known); const cH = popcount(L.tmp);
+  const shown = popcount(L.m3);
+  const t2 = performance.now();
+  drawMonths(mOn, mLate, mHeld); drawStatus(sOn, sLate, sHeld); drawWhatif(wSum, wN, wHeld); drawBig(bYes, bKnown, bHeld);
+  chips("#nchips", nc); chips("#cchips", [["known", cK, "--yes"], ["held", cH, "held"]]);
+  const t3 = performance.now();
+  const d = drawMarks();
+  const t4 = performance.now();
+  last = Object.assign({ shown, planes_ms: r2(t1 - t0), tallies_ms: r2(t2 - t1), tiles_ms: r2(t3 - t2), marks_ms: r2(t4 - t3), total_ms: r2(t4 - t0 + (extra.kernel_ms || 0)) }, extra, d);
+  if (extra.kernel_ms != null) last.kernel_ms = r2(extra.kernel_ms);
+  const wTot = wSum.reduce((a, b) => a + b, 0), by = bYes.reduce((a, b) => a + b, 0), bk = bKnown.reduce((a, b) => a + b, 0), sAll = sOn + sLate + sHeld;
+  last.game = { held_share: sAll ? sHeld / sAll : 0, on_share: sOn + sLate ? sOn / (sOn + sLate) : 0, late_share: sOn + sLate ? sLate / (sOn + sLate) : 0,
+    big_share: bk ? by / bk : 0, total: wTot, shown: n ? shown / n : 0 };
+  last.game.total_growth = GAME.baseTotal ? wTot / GAME.baseTotal : 1;
+  if (GAME.on) gameTick(last.game);
+  if (changed) { flash(changed); for (const k of (M.dashboard.find(r => r.tile === changed) || { feeds: "" }).feeds.split("|")) flash(k); sweep(); }
+  showTiming();
+  return last;
+}
+function triple(p) {
+  planeOp(L.tmp, (m, y, k) => m & y & k, L.m3, p.yes, p.known); const a = popcount(L.tmp);
+  planeOp(L.tmp, (m, y, k) => m & ~y & k, L.m3, p.yes, p.known); const b = popcount(L.tmp);
+  planeOp(L.tmp, (m, k) => m & ~k, L.m3, p.known); const c = popcount(L.tmp);
+  return [["yes", a, "--yes"], ["no", b, "--no"], ["held", c, "held"]];
+}
+function chips(sel, items) { $(sel).innerHTML = items.map(([l, v, c]) => `<span><i class="sw ${c === "held" ? "held" : ""}" style="${c === "held" ? "" : `background:var(${c})`}"></i>${l} <b>${fmt(v)}</b></span>`).join(""); }
+function sweep() { const s = $("#sweep"); s.classList.remove("go"); void s.offsetWidth; s.classList.add("go"); }
+function showTiming() {
+  const L2 = bench.load;
+  $("#tm").textContent = `rows        ${fmt(n)}\nload        ${L2.fetch_ms} ms fetch${L2.gz ? "+inflate" : ""}, ${L2.copy_ms} ms into lanes\nfirst run   ${L2.run_all_ms} ms, ${M.programs.length} programs\nmemory      ${L2.wasm_mb} MB WebAssembly` +
+    `\nlast change ${last.total_ms} ms total` + (last.kernel_ms != null ? `\n  rule      ${last.kernel_ms} ms (${(n / last.kernel_ms / 1000).toFixed(0)}M rows/s)` : "") +
+    `\n  filters   ${last.planes_ms} ms\n  tallies   ${last.tallies_ms} ms\n  tiles     ${last.tiles_ms} ms\n  marks     ${last.marks_ms} ms (${draw})`;
+}
+
+// ---------- small charts (SVG: few marks) ----------
+const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
+function drawMonths(on, late, held) {
+  const svg = $("#mchart"), W = svg.clientWidth || 300, H = 110, K = M.months + 2, bw = W / K;
+  const tot = on.map((v, i) => v + late[i] + held[i]), mx = Math.max(1, ...tot);
+  let s = `<defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="4" fill="${css("--held")}"/></pattern></defs>`;
+  for (let i = 0; i < K; i++) {
+    const x = i * bw + (i >= M.months ? 4 * (i - M.months + 1) : 0) * 0, sel = !F.months.size || F.months.has(i);
+    const hh = v => v / mx * (H - 16); let y = H - 14;
+    const seg = (v, fill) => { const h = hh(v); y -= h; return `<rect x="${x + .5}" y="${y}" width="${Math.max(1, bw - 1.5)}" height="${h}" fill="${fill}" opacity="${sel ? 1 : .3}"/>`; };
+    s += `<g class="bar" data-m="${i}" tabindex="0" role="button" aria-label="${i < M.months ? monthLabel(i) : i === M.months ? "outside 2023-26" : "no paid day (held)"}: ${fmt(tot[i])} bills">` +
+      `<rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/>` + seg(on[i], css("--yes")) + seg(late[i], css("--no")) + seg(held[i], "url(#hatch)") + `</g>`;
+  }
+  s += `<text x="0" y="${H - 2}">${monthLabel(0)}</text><text x="${W / 2}" y="${H - 2}" text-anchor="middle">${monthLabel(24)}</text><text x="${W}" y="${H - 2}" text-anchor="end">out · held</text>`;
+  svg.innerHTML = s;
+  svg.querySelectorAll(".bar").forEach(g => {
+    const i = +g.dataset.m;
+    const act = e => { if (!e.shiftKey) { const only = F.months.size === 1 && F.months.has(i); F.months.clear(); if (!only) F.months.add(i); } else F.months.has(i) ? F.months.delete(i) : F.months.add(i); cue("tap"); timed("month click", () => refresh("months")); };
+    g.addEventListener("click", act); g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(e); } });
+    g.addEventListener("pointermove", e => tip(e, `<b>${i < M.months ? monthLabel(i) : i === M.months ? "Paid outside 2023-26" : "No paid day: month held"}</b><br>on time ${fmt(on[i])} · late ${fmt(late[i])} · held ${fmt(held[i])}` + (held[i] ? `<br><span class="small">${heldWhy(i)}</span>` : "")));
+    g.addEventListener("pointerleave", untip);
+  });
+}
+function heldWhy(pile) {           // which planted busters fill the held part of this bar (a scan over the tag lane)
+  const on = prog["paid on time"], W = u32(), U = u8(), K = i32(), c = {};
+  for (let i = 0; i < n; i++) if (K[(L.key >> 2) + i] === pile && !(W[(on.known >> 2) + (i >> 5)] >>> (i & 31) & 1)) { const t = U[L.tag + i]; c[t] = (c[t] || 0) + 1; }
+  return "held because: " + Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, v]) => (t === "0" ? "plain row" : M.busters[t - 1].buster) + " " + fmt(v)).join("; ");
+}
+function drawStatus(on, late, held) {
+  const tot = on + late + held || 1, item = (k, l, v, c) => `<button class="stat" data-s="${k}" aria-pressed="${F.status.has(k)}"><i class="sw ${c === "held" ? "held" : ""}" style="${c === "held" ? "" : `background:var(${c})`}"></i>${l} <b>${fmt(v)}</b> <span class="small">${(100 * v / tot).toFixed(1)}%</span></button>`;
+  $("#schips").innerHTML = item("on", "on time", on, "--yes") + item("late", "late", late, "--no") + item("held", "held", held, "held");
+  $("#schips").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { const k = b.dataset.s; F.status.has(k) ? F.status.delete(k) : F.status.add(k); cue("tap"); timed("status click", () => refresh("status")); }));
+}
+function spark(sel, vals, color) {     // months, a gap, then the two extra piles (paid outside 2023-26, no paid day) drawn faint
+  const svg = $(sel), W = svg.clientWidth || 300, H = 60, mx = Math.max(1, ...vals.map(Math.abs)), extra = vals.length - M.months, bw = W / (vals.length + (extra ? 1 : 0));
+  svg.innerHTML = vals.map((v, i) => { const x = (i + (i >= M.months ? 1 : 0)) * bw, h = Math.abs(v) / mx * (H - 4);
+    return `<rect x="${x}" y="${H - h}" width="${Math.max(1, bw - 1)}" height="${h}" fill="${color}" opacity="${i >= M.months ? .45 : v < 0 ? .4 : .9}"><title>${i < M.months ? monthLabel(i) : i === M.months ? "paid outside 2023-26" : "no paid day"}: ${fmt(Math.round(v))}</title></rect>`; }).join("");
+}
+function drawWhatif(sum, k, held) {
+  const total = sum.reduce((a, b) => a + b, 0);
+  $("#wtotal").textContent = "$" + fmt(Math.round(total / 100));
+  $("#wnote").innerHTML = `from ${fmt(k)} bills; <b style="color:var(--held)">${fmt(held)} held</b> (missing visits or cents, or a product too big for the lane), counted apart, never guessed`;
+  spark("#wchart", sum, css("--accent"));
+}
+function drawBig(yes, known, held) {
+  const y = yes.reduce((a, b) => a + b, 0), k = known.reduce((a, b) => a + b, 0);
+  $("#btotal").textContent = k ? (100 * y / k).toFixed(1) + "%" : "-";
+  $("#bnote").textContent = `${fmt(y)} of ${fmt(k)} known bills are at or over the line; ${fmt(held)} held apart (missing visits or cents, or visits × cents too big for the 32-bit lane, which the interpreter still answers)`;
+  spark("#bchart", yes.map((v, i) => known[i] ? v / known[i] : 0), css("--no"));
+}
+
+// ---------- the big viz: one mark a row ----------
+let draw = P.get("draw") || "webgl", gl, glp, glState, glN = 0;
+const X0 = 0, LAGLO = -60, LAGHI = 150;
+let firstDue;
+function prepMarks() {
+  firstDue = Math.round((M.first_month / 12 - 1970) * 365.2425);
+  dueDay = new Int32Array(n); lag = new Int32Array(n);
+  const V = i32(), d = L.due >> 2, p = L.paid >> 2;
+  for (let i = 0; i < n; i++) { dueDay[i] = V[d + i] - firstDue; lag[i] = V[p + i] - V[d + i]; }
+}
+function jit(i, s) { let h = Math.imul(i ^ (s * 0x9e3779b9), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h >>> 8) & 0xffff) / 65536 - .5; }   // spread marks inside their day, same every time
+function setupGL() {
+  const c = $("#gl"); gl = c.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true });
+  if (!gl) { draw = "canvas"; return; }
+  const vs = `#version 300 es
+  in float x; in float y; in float s; uniform vec2 px; out vec4 col; uniform vec4 c1; uniform vec4 c2; uniform vec4 c3; uniform vec4 c0;
+  void main(){ float held = s > 2.5 ? 1.0 : 0.0; float yy = held > 0.5 ? 0.97 : clamp(y, -0.97, 0.93);
+    gl_Position = vec4(clamp(x, -0.99, 0.99), yy, 0, 1); gl_PointSize = px.x;
+    col = s < 0.5 ? c0 : s < 1.5 ? c1 : s < 2.5 ? c2 : c3; }`;
+  const fs = `#version 300 es
+  precision mediump float; in vec4 col; out vec4 o; void main(){ o = col; }`;
+  const sh = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(h); return h; };
+  glp = gl.createProgram(); gl.attachShader(glp, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(glp, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(glp); gl.useProgram(glp);
+  const span = 4 * 365.2425, X = new Float32Array(n), Y = new Float32Array(n);
+  for (let i = 0; i < n; i++) { X[i] = (dueDay[i] + jit(i, 1)) / span * 2 - 1; Y[i] = (lag[i] + jit(i, 2) - LAGLO) / (LAGHI - LAGLO) * 1.9 - 0.97; }
+  const buf = (data, name, size, type) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(glp, name); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, type, false, 0, 0); return b; };
+  buf(X, "x", 1, gl.FLOAT); buf(Y, "y", 1, gl.FLOAT);
+  glState = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, glState); gl.bufferData(gl.ARRAY_BUFFER, n, gl.DYNAMIC_DRAW);
+  const loc = gl.getAttribLocation(glp, "s"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 1, gl.UNSIGNED_BYTE, false, 0, 0);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+}
+function rgba(v, a) { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = v; c.fillRect(0, 0, 1, 1); const d = c.getImageData(0, 0, 1, 1).data; return [d[0] / 255, d[1] / 255, d[2] / 255, a]; }
+function sizeCanvas(c) { const r = c.getBoundingClientRect(); const w = Math.round(r.width * devicePixelRatio), h = Math.round(r.height * devicePixelRatio); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return [w, h]; }
+function drawMarks() {
+  const on = prog["paid on time"], t0 = performance.now();
+  ex.state_bytes(n, on.yes, on.known, L.m3, L.state);
+  const t1 = performance.now(); let out = { state_ms: r2(t1 - t0), mode: draw };
+  $("#gl").hidden = draw !== "webgl"; $("#cv").hidden = draw !== "canvas"; $("#svgwrap").hidden = draw !== "svg";
+  const B = document.body.classList.contains("takeB"), a = Math.min(.9, Math.max(.05, 200000 / n)) * (B ? 1.4 : 1);
+  if (draw === "webgl") {
+    const [w, h] = sizeCanvas($("#gl")); gl.viewport(0, 0, w, h);
+    const bg = rgba(css("--bg"), 1); gl.clearColor(...bg); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindBuffer(gl.ARRAY_BUFFER, glState); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(mem.buffer, L.state, n));
+    gl.uniform2f(gl.getUniformLocation(glp, "px"), Math.max(1, devicePixelRatio * (B ? 1.6 : 1.2)), 0);
+    gl.uniform4fv(gl.getUniformLocation(glp, "c0"), rgba(css("--dim"), a * .35)); gl.uniform4fv(gl.getUniformLocation(glp, "c1"), rgba(css("--yes"), a));
+    gl.uniform4fv(gl.getUniformLocation(glp, "c2"), rgba(css("--no"), a)); gl.uniform4fv(gl.getUniformLocation(glp, "c3"), rgba(css("--held"), Math.min(1, a * 3)));
+    gl.drawArrays(gl.POINTS, 0, n); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // wait for the GPU
+  } else if (draw === "canvas") {
+    const c = $("#cv"), [w, h] = sizeCanvas(c), ctx = c.getContext("2d"), img = ctx.createImageData(w, h), D = new Uint32Array(img.data.buffer);
+    const cnt = new Uint32Array(w * h * 4), S = new Uint8Array(mem.buffer, L.state, n), span = 4 * 365.2425;
+    for (let i = 0; i < n; i++) { const s = S[i]; const x = Math.min(w - 1, Math.max(0, ((dueDay[i] + jit(i, 1)) / span * w) | 0));
+      const y = s === 3 ? 3 : Math.min(h - 4, Math.max(8, (h - (lag[i] + jit(i, 2) - LAGLO) / (LAGHI - LAGLO) * h * .95) | 0)); cnt[(y * w + x) * 4 + s]++; }
+    const col = [css("--dim"), css("--yes"), css("--no"), css("--held")].map(v => rgba(v, 1)), bg = rgba(css("--bg"), 1);
+    for (let p = 0; p < w * h; p++) { let r = bg[0], g = bg[1], b = bg[2]; for (let s = 0; s < 4; s++) { const k = cnt[p * 4 + s]; if (!k) continue; const al = 1 - Math.pow(1 - Math.min(1, a * (s === 0 ? .35 : s === 3 ? 3 : 1)), k); r += (col[s][0] - r) * al; g += (col[s][1] - g) * al; b += (col[s][2] - b) * al; }
+      D[p] = 255 << 24 | (b * 255) << 16 | (g * 255) << 8 | (r * 255); }
+    ctx.putImageData(img, 0, 0);
+  } else {
+    const wrap = $("#svgwrap"), r = wrap.getBoundingClientRect(), cap = Math.min(n, 20000), S = new Uint8Array(mem.buffer, L.state, n), span = 4 * 365.2425;
+    const fill = ["var(--dim)", "var(--yes)", "var(--no)", "var(--held)"]; let s = `<svg width="${r.width}" height="${r.height}">`;
+    for (let i = 0; i < cap; i++) { const st = S[i]; const x = dueDay[i] / span * r.width, y = st === 3 ? 4 : r.height - (lag[i] - LAGLO) / (LAGHI - LAGLO) * r.height * .95; s += `<circle cx="${x.toFixed(1)}" cy="${Math.max(6, Math.min(r.height - 4, y)).toFixed(1)}" r="1.5" fill="${fill[st]}"/>`; }
+    wrap.innerHTML = s + "</svg>"; wrap.firstChild.getBBox(); out.svg_marks = cap;
+  }
+  out.draw_ms = r2(performance.now() - t1);
+  drawAxes(); return out;
+}
+function drawAxes() {
+  const svg = $("#axes"), r = svg.getBoundingClientRect(), W = r.width, H = r.height, z = H - (0 - LAGLO) / (LAGHI - LAGLO) * H * .95;
+  let s = `<line x1="0" x2="${W}" y1="${z}" y2="${z}" stroke="${css("--mute")}" stroke-dasharray="3 4" opacity=".6"/><text x="${W - 8}" y="${z + 14}" text-anchor="end">paid on the due day</text>`;
+  for (let yr = 0; yr < 4; yr++) s += `<text x="${yr / 4 * W + 6}" y="${H - 6}">${Math.floor(M.first_month / 12) + yr}</text><line x1="${yr / 4 * W}" x2="${yr / 4 * W}" y1="0" y2="${H}" stroke="${css("--line")}"/>`;
+  s += `<text x="${W - 8}" y="14" text-anchor="end" fill="${css("--held")}" style="fill:var(--held)">held rug: no paid or due day</text><text x="6" y="${H - 22}">↑ days to pay up · due day →</text>`;
+  svg.innerHTML = s;
+}
+
+// ---------- brush on the viz ----------
+function setupBrush() {
+  const v = $("#viz"), b = $("#brush"); let s = null;
+  v.addEventListener("pointerdown", e => { if (e.target.closest("#status")) return; const r = v.getBoundingClientRect(); s = [e.clientX - r.left, e.clientY - r.top]; v.setPointerCapture(e.pointerId); });
+  v.addEventListener("pointermove", e => { if (!s) return; const r = v.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    Object.assign(b.style, { display: "block", left: Math.min(s[0], x) + "px", top: Math.min(s[1], y) + "px", width: Math.abs(x - s[0]) + "px", height: Math.abs(y - s[1]) + "px" }); });
+  v.addEventListener("pointerup", e => { if (!s) return; const r = v.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const tiny = Math.abs(x - s[0]) < 4 && Math.abs(y - s[1]) < 4; b.style.display = tiny ? "none" : "block";
+    setBrush(tiny ? null : [Math.min(s[0], x) / r.width, Math.max(s[0], x) / r.width, 1 - Math.max(s[1], y) / r.height, 1 - Math.min(s[1], y) / r.height]); s = null; });
+}
+function setBrush(f) {      // fractions of the plot: x0, x1, y0, y1 (y up)
+  const span = 4 * 365.2425, toLag = q => LAGLO + q / .95 * (LAGHI - LAGLO);
+  F.brush = f ? { x0: f[0] * span, x1: f[1] * span, y0: toLag(f[2]), y1: toLag(f[3]) } : null; cue("snap");
+  timed("brush", () => refresh("scatter"));
+}
+
+// ---------- tooltips ----------
+function tip(e, html, text) { const t = $("#tip"); if (text != null) { t.textContent = text; t.style.whiteSpace = "pre-line"; } else { t.innerHTML = html; t.style.whiteSpace = ""; } t.style.display = "block"; t.style.left = Math.min(innerWidth - 330, e.clientX + 14) + "px"; t.style.top = (e.clientY + 14) + "px"; }
+function untip() { $("#tip").style.display = "none"; }
+document.addEventListener("pointerover", e => { const s = e.target.closest("[data-tip]"); if (s) tip(e, null, s.dataset.tip); });
+document.addEventListener("pointerout", e => { if (e.target.closest("[data-tip]")) untip(); });
+document.addEventListener("focusin", e => { const s = e.target.closest("[data-tip]"); if (s) { const r = s.getBoundingClientRect(); tip({ clientX: r.left - 300, clientY: r.bottom }, null, s.dataset.tip); } });
+document.addEventListener("focusout", untip);
+
+function timed(kind, f) { const t = performance.now(); const r = f(); step(kind, Object.assign({ wall_ms: r2(performance.now() - t) }, r)); return r; }
+
+// ---------- header controls ----------
+function setTake(B) {
+  document.body.classList.toggle("takeB", B); $("#take").textContent = B ? "Take A: Night cockpit" : "Take B: Paper garden";
+  const ux = M.ux.find(u => u.take === (B ? "B" : "A")); $("#sub").textContent = `${ux.name}: ${ux.feel}. Derpish rules compiled to WebAssembly; every drag re-runs them over every row.`;
+  if (B && draw === "webgl" && !P.get("draw")) setDraw("canvas", true); else if (!B && draw === "canvas" && !P.get("draw")) setDraw("webgl", true);
+  rail.innerHTML = ""; buildTiles(); bench.check && renderCheck(); refresh();
+}
+function renderCheck() { check(); }
+function setDraw(d, quiet) { draw = d === "webgl" && !gl ? "canvas" : d; document.querySelectorAll("[data-draw]").forEach(b => b.setAttribute("aria-pressed", b.dataset.draw === draw)); if (!quiet) timed("draw " + draw, () => refresh()); }
+document.querySelectorAll("[data-draw]").forEach(b => b.addEventListener("click", () => setDraw(b.dataset.draw)));
+// ---------- the game: rounds.csv, played on the dashboard itself ----------
+const GAME = { on: false, i: 0, t: 0, times: [], best: null, near: null };
+const pct = v => (100 * v).toFixed(1) + "%", gameFmt = (m, v) => m === "total_growth" ? "x" + v.toFixed(2) : pct(v);
+function gameGap(r, g) {      // 0 = met; else how far, 0..1
+  const v = g[r.metric], t = +r.target;
+  if (g.shown < +r.min_shown) return 1;
+  if (r.op === ">=") return v >= t ? 0 : Math.min(1, (t - v) / Math.max(t, 1e-9));
+  if (r.op === "<=") return v <= t ? 0 : Math.min(1, (v - t) / Math.max(1 - t, 1e-9));
+  const tol = +r.tolerance || .02;
+  return Math.abs(v - t) <= tol ? 0 : Math.min(1, Math.abs(v - t) / Math.max(t, 1 - t, 1e-9));
+}
+function gameTile() {
+  let g = $("#game");
+  if (!g) { g = document.createElement("div"); g.className = "tile"; g.id = "game"; g.setAttribute("role", "region"); g.setAttribute("aria-label", "Game"); rail.prepend(g); }
+  return g;
+}
+function gameShow(g0) {
+  const g = gameTile(), r = M.rounds[GAME.i];
+  g.textContent = "";
+  const h = document.createElement("h3"); h.textContent = r ? `Round ${r.round} of ${M.rounds.length}` : "Your run"; g.append(h);
+  if (!r) {
+    const tot = GAME.times.reduce((a, b) => a + b, 0), best = +(localStorage.getItem("bills-game-best") || 0);
+    if (!best || tot < best) try { localStorage.setItem("bills-game-best", tot.toFixed(1)); } catch (e) {}
+    const p = document.createElement("div"); p.className = "ask";
+    p.textContent = `${tot.toFixed(1)} s for ${GAME.times.length} rounds` + (best && tot >= best ? ` (best ${best} s)` : " (a new best)");
+    const l = document.createElement("div"); l.className = "small"; l.textContent = GAME.times.map((t, i) => `Round ${i + 1}: ${t.toFixed(1)} s`).join(" · ");
+    const again = document.createElement("button"); again.textContent = "Play again"; again.addEventListener("click", gameStart);
+    g.append(p, l, again); return;
+  }
+  const a = document.createElement("div"); a.className = "ask"; a.id = "gask"; a.textContent = r.ask;
+  const m = document.createElement("div"); m.className = "meter"; m.setAttribute("role", "meter"); m.setAttribute("aria-label", "How close you are");
+  const fill = document.createElement("i"); fill.id = "gfill"; const mark = document.createElement("b"); mark.style.left = "calc(100% - 2px)"; m.append(fill, mark);
+  const st = document.createElement("div"); st.className = "small"; st.id = "gnow";
+  const hint = document.createElement("div"); hint.className = "small"; hint.textContent = "Hint: " + r.hint;
+  const skip = document.createElement("button"); skip.textContent = "Skip"; skip.addEventListener("click", () => { if (GAME.lock) return; GAME.times.push(99); gameNext(); });
+  g.append(a, m, st, hint, skip);
+  if (g0) gameTick(g0, true);
+}
+function gameTick(g, quiet) {
+  const r = M.rounds[GAME.i]; if (!r || GAME.lock || !$("#gfill")) return;
+  const gap = gameGap(r, g), close = 1 - gap;
+  $("#gfill").style.width = (100 * close).toFixed(1) + "%";
+  $("#gnow").textContent = `now ${gameFmt(r.metric, g[r.metric])} (goal ${r.op === "near" ? gameFmt(r.metric, +r.target) + " ± " + gameFmt(r.metric, +r.tolerance || .02) : r.op + " " + gameFmt(r.metric, +r.target)})` +
+    (+r.min_shown ? ` · showing ${pct(g.shown)} of bills (need ${pct(+r.min_shown)})` : "") + ` · ${((performance.now() - GAME.t) / 1000).toFixed(1)} s`;
+  if (!quiet && GAME.near != null && close > GAME.near + .02) cue("mark", Math.min(7, Math.round(close * 7)));
+  GAME.near = close;
+  if (gap === 0 && !quiet) {
+    GAME.lock = true; GAME.times.push((performance.now() - GAME.t) / 1000); cue("ping", 7);
+    const t = gameTile(); t.classList.remove("won"); void t.offsetWidth; t.classList.add("won");
+    setTimeout(gameNext, 700);
+  }
+}
+function gameReset() {     // every round starts from the same board
+  F.months.clear(); F.status.clear(); F.brush = null; $("#brush").style.display = "none";
+  for (const k in M.start) { if (sliders[k]) sliders[k](M.start[k], true); setScenario(k, M.start[k]); run(M.programs.find(q => q.inputs.includes(k))); }
+}
+function gameNext() { GAME.lock = false; GAME.i++; GAME.near = null; gameReset(); GAME.baseTotal = 0; const g = refresh(); GAME.baseTotal = g.game.total; g.game.total_growth = 1; GAME.t = performance.now(); gameShow(g.game); }
+function gameStart() { GAME.on = true; GAME.i = -1; GAME.times = []; $("#play").setAttribute("aria-pressed", "true"); gameNext(); }
+$("#play").addEventListener("click", () => { if (GAME.on) { GAME.on = false; $("#play").setAttribute("aria-pressed", "false"); const g = $("#game"); if (g) g.remove(); } else gameStart(); });
+window.__game = GAME;
+$("#take").addEventListener("click", () => setTake(!document.body.classList.contains("takeB")));
+$("#fold").addEventListener("click", () => { rail.classList.toggle("folded"); $("#fold").textContent = rail.classList.contains("folded") ? "Open panel" : "Fold panel"; setTimeout(() => refresh(), 260); });
+addEventListener("resize", () => { if (n) refresh(); });
+
+function summary() {    // median per kind of step
+  const g = {}; for (const s of bench.steps) (g[s.kind] = g[s.kind] || []).push(s.wall_ms);
+  const med = a => a.sort((x, y) => x - y)[a.length >> 1];
+  return Object.entries(g).map(([k, a]) => `${k.padEnd(16)} ${String(med(a)).padStart(7)} ms  (x${a.length})`).join("\n") + `\nGPU: ${gpuName()}`;
+}
+function gpuName() { if (!gl) return "none"; const d = gl.getExtension("WEBGL_debug_renderer_info"); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); }
+// ---------- scripted bench (?bench=1): the same handlers a person uses ----------
+async function runBench() {
+  const wait = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  for (const d of ["webgl", "canvas", "svg"]) { setDraw(d, true); await wait(); for (let i = 0; i < 3; i++) { timed("draw " + d, () => refresh()); await wait(); } }
+  setDraw(gl ? "webgl" : "canvas", true);
+  for (let i = 1; i <= 20; i++) { sliders.raise(i * 500); await wait(); }
+  for (let i = 1; i <= 20; i++) { sliders["big line"](10000 + i * 20000); await wait(); }
+  for (const m of [3, 7, 12, 30, 47, 48, 49]) { F.months.clear(); F.months.add(m); timed("month click", () => refresh("months")); await wait(); }
+  F.months.clear();
+  for (const s of ["late", "held", "on"]) { F.status.clear(); F.status.add(s); timed("status click", () => refresh("status")); await wait(); }
+  F.status.clear();
+  for (const f of [[.1, .3, .2, .6], [.5, .9, .0, .3], [.2, .8, .4, 1]]) { setBrush(f); await wait(); }
+  setBrush(null); await wait();
+  const t = performance.now(); heldWhy(M.months + 1); step("held-why scan", { wall_ms: r2(performance.now() - t) });
+  bench.memory = { wasm_mb: r2(mem.buffer.byteLength / 2 ** 20), js_heap_mb: performance.memory ? r2(performance.memory.usedJSHeapSize / 2 ** 20) : null };
+  bench.gpu = gpuName(); bench.done = true; mark("bench done");
+}
+
+(async () => {
+  try {
+    await load();
+    $("#status").textContent = `${fmt(n)} rows in ${(bench.marks["programs ran"] / 1000).toFixed(2)} s · brush the plot to filter · hover a source to see its rule`;
+    prepMarks(); mark("marks prepped"); setupGL(); mark("gl ready"); setupBrush();
+    if (P.get("take") === "B") document.body.classList.add("takeB");
+    setTake(document.body.classList.contains("takeB"));
+    mark("first paint"); await check();
+    if (P.get("bench")) await runBench();
+  } catch (e) { $("#status").textContent = "Couldn't start: " + e; bench.error = String(e && e.stack || e); console.error(e); }
+})();
+</script>
+<style>/* SPDX-License-Identifier: Apache-2.0 */
+/* Feel: the game-feel layer (feel.js). Everything it draws is pointer-events:none; body.feel-calm stops what moves. */
+body.feel{--feel-out:cubic-bezier(.2,.8,.2,1);--feel-spring:cubic-bezier(.34,1.56,.64,1)}
+.feel-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#feelfx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9000;overflow:visible}
+.feel-rip{position:fixed;z-index:9001;width:46px;height:46px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,transparent 46%,var(--accent,#4b3fd1) 50%,transparent 62%);opacity:0}
+.feel-line{filter:drop-shadow(0 0 3px rgba(75,63,209,.35))}.feel-line.no{filter:none}
+
+/* header controls */
+.feel-ctl{display:inline-flex;gap:6px;align-items:center}
+.feel-ctl.float{position:fixed;right:10px;top:10px;z-index:9002}
+.feel-btn{background:#24242e;border:1px solid #3a3a48;color:#eee;border-radius:6px;padding:4px 9px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.feel-btn[aria-pressed=true]{background:#3b3698;border-color:#6e66e8;color:#fff}
+.feel-btn:disabled{opacity:.6;cursor:default}
+.feel-btn:focus-visible,.feel-menu :focus-visible,[data-feeltile]:focus-visible{outline:2px solid #a9a3ff;outline-offset:2px}
+@media (max-width:1400px){.feel-btn .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+.feel-menu{position:fixed;z-index:9003;width:470px;max-width:calc(100vw - 16px);max-height:calc(100vh - 80px);overflow:auto;background:var(--panel,#fff);color:var(--ink,#1c1c21);border:1px solid var(--line,#e4e2dc);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.22);padding:10px 12px 12px;font-size:12.5px}
+.feel-menu[hidden]{display:none}
+.feel-menu h4{margin:10px 0 6px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2,#45454d)}
+.feel-menu h4:first-child{margin-top:2px}
+.feel-menu h4 small{font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted,#6b6b74);margin-left:4px}
+.feel-ths{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+@media (max-width:520px){.feel-ths{grid-template-columns:1fr}.feel-trs{grid-template-columns:1fr!important}.feel-menu:not(.tile){left:8px;right:8px!important;width:auto}}
+.feel-fun{margin-top:6px}.feel-fun summary{cursor:pointer;font-weight:600;padding:4px 0}.feel-fun summary small{font-weight:400;color:var(--muted,#6b6b74);margin-left:4px}
+.feel-more{margin-top:8px}.feel-more summary{cursor:pointer;font-weight:600;padding:4px 0}.feel-more summary small{font-weight:400;color:var(--muted,#6b6b74);margin-left:4px}
+.tile .tb [data-feeltile]{min-width:24px;min-height:24px}
+body.feel-calm .tile{transition:none}
+@media (prefers-reduced-motion: reduce){body.feel .tile{transition:none}}
+.feel-kind{grid-column:1/-1;font-size:11px;font-weight:700;color:var(--muted,#6b6b74);margin-top:2px}
+.feel-th{display:flex;gap:6px;align-items:flex-start;border:1px solid var(--line,#e4e2dc);border-radius:8px;padding:5px 7px;cursor:pointer}
+.feel-th.on{border-color:var(--accent,#4b3fd1);box-shadow:inset 0 0 0 1px var(--accent,#4b3fd1)}
+.feel-th input{margin:2px 0 0;accent-color:var(--accent,#4b3fd1)}
+.feel-th b{display:flex;align-items:center;gap:5px}
+.feel-th small,.feel-menu.tile small{display:block;color:var(--muted,#6b6b74);font-size:11px;line-height:1.25}
+.feel-sw{display:inline-flex;border-radius:3px;overflow:hidden;border:1px solid rgba(128,128,128,.5)}.feel-sw i{width:8px;height:10px;display:block}
+.feel-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.feel-row input[type=range]{width:90px;vertical-align:middle;accent-color:var(--accent,#4b3fd1)}
+.feel-row select{border:1px solid var(--line,#e4e2dc);border-radius:6px;padding:2px 4px;background:var(--panel,#fff);color:inherit}
+.feel-trs{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px}
+.feel-tr{display:flex;gap:6px;align-items:center;cursor:pointer}.feel-tr input{accent-color:var(--accent,#4b3fd1)}
+.feel-lnk{border:0;background:none;color:var(--accent,#4b3fd1);padding:2px 4px;border-radius:5px;font-weight:600}
+.feel-lnk:hover{background:var(--accent-soft,#eeecff)}
+.feel-menu.tile{width:280px;padding:8px}
+.feel-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px 4px}.feel-grid button b{display:inline-flex;gap:5px;align-items:center;font-weight:600}.feel-grid button{display:flex!important;gap:6px;align-items:center}
+.feel-menu.tile button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;border-radius:7px;padding:5px 8px}
+.feel-menu.tile button:hover,.feel-menu.tile button:focus-visible{background:var(--accent-soft,#eeecff)}
+.feel-menu.tile button[aria-checked=true] b::before{content:'● ';color:var(--accent,#4b3fd1)}
+.tile .tb [data-feeltile].own{border-color:var(--accent,#4b3fd1);color:var(--accent,#4b3fd1);font-weight:700}
+
+#feelcap{position:fixed;left:14px;bottom:14px;z-index:9002;background:rgba(18,18,24,.92);color:#fff;font-size:13px;padding:5px 11px;border-radius:7px;pointer-events:none;opacity:0;transition:opacity .2s}
+#feelcap.on{opacity:1}
+
+/* press and hover: everything you can press answers */
+body.feel button,body.feel .chip,body.feel .vcard,body.feel .fl-mode{transition:transform .09s var(--feel-out),box-shadow .15s,background-color .12s,border-color .12s,color .12s}
+body.feel button:active:not(:disabled),body.feel .vcard:active,body.feel .fl-mode:active{transform:scale(.96)}
+body.feel .chipbtn:hover:not(:disabled),body.feel .tile .tb button:hover,body.feel .dsl-add:hover,body.feel .desk:hover,body.feel .feel-btn:hover:not(:disabled){box-shadow:0 2px 8px rgba(40,30,120,.14);border-color:var(--accent,#4b3fd1)}
+body.feel .tile{transition:box-shadow .2s,opacity .2s}
+body.feel .tile:hover{box-shadow:0 6px 22px rgba(40,30,120,.09)}
+body.feel :where(button,[role=button],select,input,summary,a):focus-visible{outline:2px solid var(--accent,#4b3fd1);outline-offset:2px}
+body.feel header :where(button,select,a):focus-visible{outline-color:#a9a3ff}
+
+/* the tab marker */
+body.feel #tabs{position:relative}
+.feel-pill{position:absolute;left:0;top:0;border-radius:6px;background:#2c2c38;pointer-events:none;transition:transform .28s var(--feel-out),width .28s var(--feel-out),opacity .2s;z-index:0}
+body.feel #tabs button,body.feel #tabs a{position:relative;z-index:1}
+body.feel #tabs button.on{background:none}
+
+/* progress strip */
+#feelbar{position:fixed;left:0;right:0;top:0;height:3px;z-index:9004;pointer-events:none;opacity:0;transition:opacity .25s;overflow:hidden}
+#feelbar.on{opacity:1}
+#feelbar i{position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--accent,#4b3fd1) 40%,#a9a3ff 60%,transparent);width:45%;animation:feelBar 1.1s linear infinite}
+@keyframes feelBar{from{transform:translateX(-100%)}to{transform:translateX(230%)}}
+
+/* one-shot effects (tile pulse, changed cells, refusal nod, pop-in) are run by feel.js through the Web Animations API */
+body.feel:not(.feel-no-pop_in) .dsl-pop.on,body.feel:not(.feel-no-pop_in) .feel-menu:not([hidden]){animation:feelMenu .16s var(--feel-out) both;transform-origin:top center}
+@keyframes feelMenu{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+svg .feel-play{filter:brightness(1.35) saturate(1.3) drop-shadow(0 0 4px rgba(0,0,0,.35))!important;opacity:1!important}
+
+/* flow streams */
+.feel-streams{pointer-events:none}
+.feel-stream{fill:none;stroke:#fff;stroke-opacity:.85;stroke-linecap:round;stroke-dasharray:1 15;animation:feelStream .7s linear infinite;mix-blend-mode:screen}
+.feel-stream.hov,.feel-stream.lit{stroke-opacity:.95}
+@keyframes feelStream{from{stroke-dashoffset:16}to{stroke-dashoffset:0}}
+
+/* less motion: nothing moves; colour and badges still mark what changed */
+body.feel-calm .dsl-pop.on,body.feel-calm .feel-menu{animation:none!important}
+body.feel-calm button,body.feel-calm .chip,body.feel-calm .vcard,body.feel-calm .fl-mode,body.feel-calm .feel-pill{transition:none!important}
+body.feel-calm button:active{transform:none!important}
+body.feel-calm #feelbar i{animation:none;width:100%;opacity:.6}
+body.feel-calm .feel-stream{display:none}
+body.feel-no-tab_slide .feel-pill{transition:none}
+@media (prefers-reduced-motion: reduce){.feel-stream,#feelbar i,.dsl-pop.on,.feel-menu{animation:none!important}.feel-pill{transition:none}}
+/* the header's one-row layout needs about 2,330 px with these controls in it (2,070 without); below that the tabs take their own row, as they already did below 1,700 px */
+@media (min-width:1701px) and (max-width:2360px){header{flex-wrap:wrap;row-gap:4px;padding-bottom:4px}header nav{order:9;flex-basis:100%;margin-left:-8px;overflow-x:auto}}
+/* labels inside treemap and icicle blocks are white on whatever colour the block has; a dark outline keeps them readable on the pale ones */
+body.feel :is(.dv-tml,.dv-tmv){paint-order:stroke;stroke:rgba(20,20,30,.62);stroke-width:2.4px;stroke-linejoin:round}
+.feel-gone{display:none!important}
+/*FEELLOOKS*/
+/* contrast floor for the default look: small grey text reaches 4.5:1 on the page background too */
+body.feel:not([data-feel-look]){--muted:#6b6b74}
+body.feel:not([data-feel-look]) .snapplate .pr{color:#70707a}
+</style>
+<script>// SPDX-License-Identifier: Apache-2.0
+// DERPYBase, by Team DERPY. (c) 2026 Will Holz. Code: Apache-2.0.
+//
+// Feel: the game-feel layer for DERPYBase Studio. It adds what a player expects from a good game and changes no number:
+//  - sound: a small set of cues, every one synthesised here with the Web Audio API (no samples, no files, nothing
+//    borrowed). Off by default; one button in the header turns it on, and the choice is remembered;
+//  - a wave on the Dashboard: when a slicer or a cross-filter changes, a line runs from where you clicked to every tile
+//    it reaches, the tile pulses as it lands, and the cells whose text changed flash. A tile the filter can't reach gets
+//    a grey line that stops short and its "not filtered" badge nods, so the refusal is felt as well as read;
+//  - streams on the Flows tab: light dashes run along a band in the direction members move (on hover, on a pick, and
+//    once after each redraw), so a flow chart shows which way it flows;
+//  - press, hover, pop-in and focus feedback, a sliding tab marker, a progress strip while the AI builds or a replay
+//    runs, and a pulse where a piece snaps in.
+// It is an observer: it wraps renderDash, switchTab, pin, runAgent and toast, and reads DASH.plan for what each tile
+// did with a filter. Everything it draws is pointer-events:none and aria-hidden. "Less motion" (the header button, or
+// the system's reduced-motion setting) removes every moving thing and keeps the still cues.
+// Runs after the other modules. On a page without Studio's globals it still gives sound, ripples and the two buttons.
+'use strict';
+(function(){
+if (window.FEEL) return;
+const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
+const mm = window.matchMedia ? window.matchMedia.bind(window) : null;
+const osCalm = () => !!(mm && mm('(prefers-reduced-motion: reduce)').matches);
+const FEEL = window.FEEL = {sound: store.get('derpy-sound') === 'on', less: store.get('derpy-motion') === 'less', log: [], t0: performance.now(), busy: 0, volume: (v => v == null || isNaN(+v) ? .12 : Math.max(0, Math.min(1, +v)))(store.get('derpy-volume'))};
+FEEL.calm = () => FEEL.less || osCalm();
+// ------------------------------------------------------------------ themes are rows
+// feel/themes.csv, sound_packs.csv, motion_sets.csv and tricks.csv, embedded by embed.py as window.FEEL_ROWS. A theme
+// names a sound pack and a motion set. A sound pack row says which voice a cue plays and how (transpose in semitones,
+// gain, decay, wave shape); a motion set row turns one trick on or off. The dashboard has one theme; a tile, or any
+// element with data-feel="theme", can have its own. Menu choices over the theme (another pack, a trick on or off) are
+// kept beside it and saved in the browser.
+const ROWS = window.FEEL_ROWS || {themes: [{theme: 'studio', name: 'Studio', sound_pack: 'mallets', motion_set: 'full', description: ''}], sound_packs: [{pack: 'mallets', cue: '*', voice: '=', transpose: 0, gain: 1, decay: 1, wave: ''}], motion_sets: [], tricks: []};
+FEEL.rows = ROWS;
+const THEME = {}, PACK = {}, SET = {}; ROWS.themes.forEach(t => { THEME[t.theme] = t; });
+ROWS.sound_packs.forEach(r => { (PACK[r.pack] = PACK[r.pack] || {})[r.cue] = {voice: r.voice, k: Math.pow(2, (+r.transpose || 0) / 12), g: r.gain === '' ? 1 : +r.gain, d: r.decay === '' ? 1 : +r.decay, wave: r.wave || ''}; });
+ROWS.motion_sets.forEach(r => { (SET[r.set] = SET[r.set] || {})[r.trick] = String(r.on) === '1'; });
+const saved = (() => { try { return JSON.parse(store.get('derpy-feel') || '{}') || {}; } catch (e) { return {}; } })();
+const ASK = (() => { try { return new URLSearchParams(location.search).get('feel'); } catch (e) { return null; } })();
+FEEL.theme = THEME[ASK] ? ASK : THEME[saved.theme] ? saved.theme : ROWS.themes[0].theme; FEEL.pack = PACK[saved.pack] ? saved.pack : null; FEEL.tricks = saved.tricks && typeof saved.tricks === 'object' ? saved.tricks : {};
+const save = () => store.set('derpy-feel', JSON.stringify({theme: FEEL.theme, pack: FEEL.pack, tricks: FEEL.tricks}));
+// the theme in force at an element: its own or its nearest ancestor's data-feel, else the dashboard's
+const host = el => el && el.closest ? el.closest('[data-feel]') : null; // the nearest element that carries its own theme
+FEEL.themeAt = el => { const h = host(el), id = h && h.dataset.feel; return THEME[id] ? id : FEEL.theme; };
+const own = el => { const h = host(el); return !!(h && THEME[h.dataset.feel]); };
+FEEL.packAt = el => own(el) ? THEME[FEEL.themeAt(el)].sound_pack : FEEL.pack || THEME[FEEL.theme].sound_pack;
+// whether a trick runs at an element. Less motion wins over everything (mark tones are sound, not motion).
+const SOUND_TRICK = {mark_tones: 1, ui_sounds: 1, tile_notes: 1}; // these are sound, not motion
+FEEL.on = (trick, el) => { if (!SOUND_TRICK[trick] && FEEL.calm()) return false; const s = SET[THEME[FEEL.themeAt(el)].motion_set] || {};
+  if (!own(el) && trick in FEEL.tricks) return !!FEEL.tricks[trick]; return trick in s ? s[trick] : true; };
+// a look is dark when its panel is: dark looks get lightened status colours and dark tints (feel/skin.py)
+function isDark(look){ const p = ((window.FEEL_ROWS && window.FEEL_ROWS.looks) || []).find(r => r.look === look && r.var === 'f-panel'); if (!p) return false; const h = p.value.replace('#', ''), v = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2] < .4; }
+FEEL.isDark = isDark;
+// Varied colours: when the theme has no look of its own (Studio, Quiet), each area of Studio and each chart on a
+// dashboard takes a look from surfaces.csv, so the product isn't one off-white everywhere. A theme with a look wins.
+const SURF = {}; (ROWS.surfaces || []).forEach(r => { SURF[r.surface] = r.look; });
+const TILE_LOOKS = Object.keys(SURF).filter(k => k.startsWith('tile:')).length;
+FEEL.varied = store.get('derpy-varied') !== 'off';
+const variedNow = () => FEEL.varied && !THEME[FEEL.theme].look;
+function surfaceLook(){ if (!variedNow()) return ''; const tab = typeof state !== 'undefined' && state.tab; return SURF['tab:' + tab] || SURF['tab:*'] || ''; }
+FEEL.setVaried = function(on){ FEEL.varied = !!on; store.set('derpy-varied', on ? 'on' : 'off'); paintBody(); if (typeof renderDash === 'function') renderDash(); paintCtl(); announce(on ? 'Varied colours on: each area and each chart has its own.' : 'Varied colours off.'); };
+function paintBody(){ const b = document.body; if (!b) return; b.classList.toggle('feel-calm', FEEL.calm()); b.dataset.feelTheme = FEEL.theme; const lk = THEME[FEEL.theme].look || surfaceLook(); if (lk) b.dataset.feelLook = lk; else delete b.dataset.feelLook; if (isDark(lk)) b.dataset.feelDark = '1'; else delete b.dataset.feelDark;
+  ['tab_slide', 'view_fade', 'pop_in', 'tile_pulse'].forEach(t => b.classList.toggle('feel-no-' + t, !FEEL.on(t, null))); }
+FEEL.setTheme = function(id){ if (!THEME[id]) return false; FEEL.theme = id; FEEL.pack = null; FEEL.tricks = {}; save(); clearFx(); paintBody(); tileButtons(); movePill(true); paintCtl(); FEEL.play('done'); announce(`Theme: ${THEME[id].name}. ${THEME[id].description}`); if (FEEL.toyOpen) id === 'musictoy' ? FEEL.toyOpen() : FEEL.toyClose(); return true; };
+FEEL.setPack = function(p){ FEEL.pack = PACK[p] && p !== THEME[FEEL.theme].sound_pack ? p : null; save(); paintCtl(); FEEL.play('snap'); };
+FEEL.setTrick = function(t, on){ const s = SET[THEME[FEEL.theme].motion_set] || {}; if ((t in s ? s[t] : true) === !!on) delete FEEL.tricks[t]; else FEEL.tricks[t] = !!on; save(); paintBody(); movePill(true); paintCtl(); };
+// Every module asks matchMedia whether to animate. With "Less motion" on, that question gets a yes from here too.
+if (mm) window.matchMedia = function(q){ const r = mm(q); if (!FEEL.less || !/prefers-reduced-motion:\s*reduce/.test(String(q))) return r;
+  return {matches: true, media: r.media, onchange: null, addEventListener(){}, removeEventListener(){}, addListener(){}, removeListener(){}, dispatchEvent(){ return false; }}; };
+const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+// ------------------------------------------------------------------ sound: every cue is built from oscillators and noise
+// A voice is (C, out, t, p): it schedules its nodes on context C into node out at time t. The same voices play live and
+// render offline (FEEL.wav), so a recording carries exactly the sounds the page made.
+const noiseOf = new WeakMap();
+function noise(C){ let b = noiseOf.get(C); if (b) return b; b = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = b.getChannelData(0); let s = 22222;
+  for (let i = 0; i < d.length; i++){ s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; } noiseOf.set(C, b); return b; }
+let MOD = {k: 1, g: 1, d: 1, wave: ''};
+function tone(C, out, t, {f, f2, type = 'sine', g = .1, a = .004, d = .12}){
+  f *= MOD.k; if (f2) f2 *= MOD.k; g *= MOD.g; d *= MOD.d; type = MOD.wave || type;
+  const o = C.createOscillator(), v = C.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(g, t + a); v.gain.exponentialRampToValueAtTime(.0001, t + a + d);
+  o.connect(v); v.connect(out); o.start(t); o.stop(t + a + d + .03); }
+function hiss(C, out, t, {f = 2000, f2, q = 1.2, g = .05, a = .003, d = .05, kind = 'bandpass'}){
+  g *= Math.min(1, MOD.g * 1.6); d *= MOD.d;
+  const s = C.createBufferSource(), fl = C.createBiquadFilter(), v = C.createGain(); s.buffer = noise(C); s.loop = true; fl.type = kind; fl.Q.value = q;
+  fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + a + d);
+  v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(g, t + a); v.gain.exponentialRampToValueAtTime(.0001, t + a + d);
+  s.connect(fl); fl.connect(v); v.connect(out); s.start(t, (t * 7.3) % .9); s.stop(t + a + d + .03); }
+// a soft mallet note: the fundamental, a quiet fourth partial that dies fast, and a felt tap
+function mallet(C, out, t, f, g = .09, d = .32){ tone(C, out, t, {f, g, a: .014, d}); tone(C, out, t, {f: f * 2, g: g * .07, a: .014, d: d * .4}); }
+// A mouth: a buzzy source through two or three vowel formants, with vibrato and a wobble in pitch, so it sounds like
+// someone doing the noise themselves. syl = [{v: vowel, f: start pitch, f2: end pitch, d: seconds, c: 1 for a "d/b" onset}].
+const VOW = {oo: [310, 870, 2250], ee: [280, 2250, 2900], oh: [500, 900, 2500], ah: [730, 1150, 2500], uh: [600, 1050, 2400], ih: [400, 1900, 2550]};
+function vox(C, out, t, syl, g = .2){
+  let at = t; g *= MOD.g;
+  syl.forEach((s, n) => { const d = s.d * MOD.d, f = s.f * MOD.k, f2 = (s.f2 || s.f) * MOD.k, o = C.createOscillator(), lfo = C.createOscillator(), lg = C.createGain(), env = C.createGain(), K = s.s || 1, V = VOW[s.v].map(x => x * K), V2 = VOW[s.v2 || s.v].map(x => x * K);
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f * (1 + ((n * 37) % 7 - 3) * .006), at); o.frequency.exponentialRampToValueAtTime(f2, at + d * (s.v2 ? .55 : 1)); if (s.f3) o.frequency.exponentialRampToValueAtTime(s.f3 * MOD.k, at + d);
+    lfo.frequency.value = 5.5 + n; lg.gain.value = f * .018; lfo.connect(lg); lg.connect(o.frequency);
+    env.gain.setValueAtTime(.0001, at); env.gain.exponentialRampToValueAtTime(g, at + (s.c ? .012 : .05)); env.gain.setValueAtTime(g, at + d * .7); env.gain.exponentialRampToValueAtTime(.0001, at + d);
+    V.forEach((fq, i) => { const b = C.createBiquadFilter(), bg = C.createGain(); b.type = 'bandpass'; b.Q.value = i ? 9 : 5; b.frequency.setValueAtTime(fq, at);
+      if (s.v2){ b.frequency.linearRampToValueAtTime(V2[i], at + d * .45); if (s.v3) b.frequency.linearRampToValueAtTime(VOW[s.v3][i] * K, at + d * .95); }
+      bg.gain.value = [1, .55, .22][i]; o.connect(b); b.connect(bg); bg.connect(env); });
+    env.connect(out); o.start(at); lfo.start(at); o.stop(at + d + .03); lfo.stop(at + d + .03);
+    if (s.c){ const k = MOD; MOD = {k: 1, g: 1, d: 1, wave: ''}; hiss(C, out, at, {f: s.c === 'b' ? 500 : 2400, g: .05 * k.g, d: .012, kind: s.c === 'b' ? 'lowpass' : 'bandpass'}); MOD = k; }
+    if (s.n){ const k = MOD; MOD = {k: 1, g: 1, d: 1, wave: ''}; hiss(C, out, at, {f: s.n[0], g: s.n[2] * k.g, d: s.n[1], q: 1.4}); MOD = k; } // p, z, h, wh: breath or buzz at the start
+    at += d + (s.gap || 0); });
+}
+const G = 1.32;
+const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51]; // C major pentatonic from C5: any two of them sit well together
+const VOICES = {
+  tap:    (C, o, t) => { hiss(C, o, t, {f: 3200, g: .035, d: .014}); tone(C, o, t, {f: 1500, f2: 1100, g: .03, d: .03}); },
+  tick:   (C, o, t) => { hiss(C, o, t, {f: 4200, g: .02, d: .008}); },
+  tab:    (C, o, t) => { tone(C, o, t, {f: 587.33, g: .05, d: .07}); tone(C, o, t + .055, {f: 880, g: .05, d: .1}); },
+  open:   (C, o, t) => { tone(C, o, t, {f: 520, f2: 780, g: .04, d: .06}); },
+  close:  (C, o, t) => { tone(C, o, t, {f: 740, f2: 500, g: .032, d: .06}); },
+  toggle: (C, o, t, p) => { tone(C, o, t, {f: p && p.on === false ? 660 : 880, type: 'triangle', g: .05, d: .06}); hiss(C, o, t, {f: 3000, g: .02, d: .01}); },
+  snap:   (C, o, t) => { hiss(C, o, t, {f: 2600, q: 2, g: .07, d: .016}); tone(C, o, t + .004, {f: 1318.5, f2: 659.25, type: 'triangle', g: .085, d: .09}); tone(C, o, t + .004, {f: 329.63, g: .05, d: .07}); },
+  unsnap: (C, o, t) => { tone(C, o, t, {f: 659.25, f2: 392, type: 'triangle', g: .05, d: .09}); hiss(C, o, t, {f: 1800, g: .025, d: .02}); },
+  refuse: (C, o, t) => { for (const k of [0, .085]){ tone(C, o, t + k, {f: 185, f2: 120, g: .11, d: .09}); hiss(C, o, t + k, {f: 420, q: .8, g: .04, d: .03, kind: 'lowpass'}); } },
+  bonk:   (C, o, t) => { tone(C, o, t, {f: 220, f2: 150, g: .07, d: .08}); hiss(C, o, t, {f: 500, g: .025, d: .02, kind: 'lowpass'}); },
+  wave:   (C, o, t) => { hiss(C, o, t, {f: 500, f2: 2600, q: 1.6, g: .035, a: .05, d: .24}); tone(C, o, t, {f: 392, g: .05, d: .12}); },
+  mark:   (C, o, t, p) => mallet(C, o, t, SCALE[Math.max(0, Math.min(SCALE.length - 1, (p && p.i) || 0))], .05, .16),
+  // more recipes for the packs (sound_packs.csv picks which cue uses which)
+  blip:   (C, o, t, p) => { const f = p && p.i != null ? SCALE[Math.max(0, Math.min(7, p.i))] : 660; tone(C, o, t, {f, f2: f * 1.5, type: 'square', g: .05, d: .07}); },
+  ping:   (C, o, t, p) => { const f = p && p.i != null ? SCALE[Math.max(0, Math.min(7, p.i))] : 880; tone(C, o, t, {f, g: .07, a: .002, d: .5}); tone(C, o, t, {f: f * 1.006, g: .05, a: .002, d: .6}); tone(C, o, t, {f: f * 2.76, g: .012, d: .15}); },
+  boop:   (C, o, t, p) => { const f = (p && p.i != null ? SCALE[Math.max(0, Math.min(7, p.i))] : 523.25) * .75; tone(C, o, t, {f: f * 1.25, f2: f, g: .13, a: .012, d: .16}); },
+  squelch:(C, o, t, p) => { const f = (p && p.i != null ? SCALE[Math.max(0, Math.min(7, p.i))] : 440) * .5; tone(C, o, t, {f: f * .8, f2: f * 1.3, g: .1, a: .02, d: .09}); tone(C, o, t + .07, {f: f * 1.3, f2: f * .9, g: .07, a: .01, d: .1}); hiss(C, o, t, {f: 700, f2: 300, q: 3, g: .05, a: .02, d: .12}); },
+  // the mouth pack: an AI derpily doing console noises itself
+  bip:    (C, o, t) => vox(C, o, t, [{v: 'ih', f: 420, f2: 470, d: .07, c: 'b'}], .16),
+  doo:    (C, o, t, p) => { const f = (p && p.i != null ? SCALE[Math.max(0, Math.min(7, p.i))] : 587.33) * .5; vox(C, o, t, [{v: 'oo', f, f2: f * 1.04, d: .16, c: 'd'}], .2); },
+  doobly: (C, o, t) => vox(C, o, t, [{v: 'oo', f: 262, d: .11, c: 'd'}, {v: 'uh', v2: 'ee', f: 330, f2: 392, d: .12, c: 'b'}, {v: 'oo', f: 311, f2: 250, d: .2, c: 'd'}], .2),
+  woo:    (C, o, t) => vox(C, o, t, [{v: 'oo', v2: 'ee', v3: 'oo', f: 196, f2: 590, f3: 240, d: .85}], .19),
+  nuhuh:  (C, o, t) => vox(C, o, t, [{v: 'uh', f: 185, f2: 175, d: .13, c: 'd', gap: .05}, {v: 'uh', f: 150, f2: 120, d: .2, c: 'd'}], .2),
+  // 8-bit: a small voice doing every noise itself, like a child playing spaceships. G is her formant scale; all of it is synthesis.
+  pew:    (C, o, t) => vox(C, o, t, [{v: 'ee', v2: 'oo', f: 980, f2: 420, d: .17, s: G, n: [3500, .02, .07]}], .17),
+  zoom:   (C, o, t) => vox(C, o, t, [{v: 'oo', f: 330, f2: 700, d: .3, s: G, n: [5200, .12, .045]}, {v: 'oo', f: 700, f2: 650, d: .09, s: 1}], .17),
+  vwoo:   (C, o, t) => vox(C, o, t, [{v: 'oo', v2: 'oh', v3: 'oo', f: 300, f2: 620, f3: 340, d: .32, s: G}], .17),
+  whee:   (C, o, t) => vox(C, o, t, [{v: 'ee', f: 520, f2: 1050, d: .3, s: G, n: [2200, .07, .05]}], .36),
+  yay:    (C, o, t) => vox(C, o, t, [{v: 'ee', v2: 'ah', f: 620, f2: 760, d: .2, s: G}, {v: 'ah', v2: 'ee', f: 760, f2: 600, d: .16, s: G}], .16),
+  uhoh:   (C, o, t) => vox(C, o, t, [{v: 'uh', f: 560, d: .12, s: G, gap: .06}, {v: 'oh', f: 420, f2: 400, d: .2, s: G}], .3),
+  nope:   (C, o, t) => vox(C, o, t, [{v: 'oh', f: 520, f2: 360, d: .15, s: G, c: 'd'}], .3),
+  tada:   (C, o, t) => vox(C, o, t, [{v: 'ah', f: 560, d: .07, s: G, c: 'd', gap: .02}, {v: 'ah', f: 840, f2: 860, d: .24, s: G, c: 'd'}], .17),
+  bing:   (C, o, t) => vox(C, o, t, [{v: 'ih', f: 880, f2: 900, d: .14, s: G, c: 'b'}], .34),
+  pip:    (C, o, t) => vox(C, o, t, [{v: 'ih', f: 760, f2: 820, d: .05, s: G, c: 'b'}], .24),
+  boing:  (C, o, t) => vox(C, o, t, [{v: 'oh', v2: 'ih', f: 300, f2: 700, d: .2, s: G, c: 'b'}], .16),
+  hehe:   (C, o, t) => vox(C, o, t, [820, 740, 660].map((f, i) => ({v: 'ih', f, d: i === 2 ? .08 : .06, s: G, n: [2200, .03, .035], gap: .03})), .3),
+  la:     (C, o, t, p) => { const f = SCALE[Math.max(0, Math.min(7, (p && p.i) || 0))] * .75; vox(C, o, t, [{v: 'ah', f, f2: f * 1.02, d: .13, s: G, c: 'd'}], .22); },
+  // clicks only, a rustle of leaves, and the music toy's bells
+  clk:    (C, o, t, p) => { const f = 900 + ((p && p.i) || 0) * 140; hiss(C, o, t, {f: 3000, g: .09, d: .014}); tone(C, o, t, {f, f2: f * .7, g: .08, d: .03}); },
+  clack:  (C, o, t) => { for (const [k, f] of [[0, 760], [.075, 560]]){ hiss(C, o, t + k, {f: 2200, g: .09, d: .016}); tone(C, o, t + k, {f, f2: f * .7, g: .09, d: .035}); } },
+  swish:  (C, o, t, p) => hiss(C, o, t, {f: 600, f2: 1800 + ((p && p.i) || 0) * 320, q: 1.1, g: .2, a: .03, d: .16}),
+  bell:   (C, o, t, p) => { const f = SCALE[Math.max(0, Math.min(7, (p && p.i) || 0))]; tone(C, o, t, {f, g: .075, a: .006, d: .5}); tone(C, o, t, {f: f * 2, g: .028, a: .006, d: .3}); tone(C, o, t, {f: f * 3.01, g: .012, a: .004, d: .15}); },
+  jingle: (C, o, t, p) => { const n = Math.max(2, Math.min(7, (p && p.n) || 3)); for (let k = 0; k < n; k++) VOICES.bell(C, o, t + k * .075, {i: (k * 2 + ((p && p.i) || 0)) % 8}); hiss(C, o, t, {f: 7000, g: .012, d: .05 + n * .03}); },
+  // the music toy's pads: a drum kit, a plucked bass and a chime, each at the pitch its pad row gives
+  kick:   (C, o, t, p) => { const f = (p && p.f) || 52; tone(C, o, t, {f: f * 2.6, f2: f, g: .5, a: .003, d: .2}); },
+  snare:  (C, o, t, p) => { const f = (p && p.f) || 190; hiss(C, o, t, {f: 1700, q: .7, g: .22, a: .002, d: .11}); tone(C, o, t, {f, f2: f * .75, g: .14, a: .002, d: .08}); },
+  clap:   (C, o, t, p) => { for (const k of [0, .012, .026]) hiss(C, o, t + k, {f: (p && p.f) || 1100, q: 1.4, g: .2, a: .001, d: k === .026 ? .09 : .012}); },
+  hat:    (C, o, t, p) => hiss(C, o, t, {f: (p && p.f) || 3200, q: 1.1, g: .3, a: .001, d: .03}),
+  ohat:   (C, o, t, p) => hiss(C, o, t, {f: (p && p.f) || 3000, q: .9, g: .26, a: .002, d: .2}),
+  shake:  (C, o, t, p) => hiss(C, o, t, {f: (p && p.f) || 2400, q: 1.2, g: .2, a: .012, d: .05}),
+  pluck:  (C, o, t, p) => { const f = (p && p.f) || 110; tone(C, o, t, {f, type: 'triangle', g: .3, a: .006, d: .26}); tone(C, o, t, {f: f * 2, g: .06, a: .006, d: .12}); },
+  chime:  (C, o, t, p) => { const f = (p && p.f) || 523.25; tone(C, o, t, {f, g: .2, a: .008, d: .5}); tone(C, o, t, {f: f * 2, g: .05, a: .008, d: .28}); },
+  note:   (C, o, t, p) => mallet(C, o, t, SCALE[Math.max(0, Math.min(SCALE.length - 1, (p && p.i) || 0))]),
+  clear:  (C, o, t) => { mallet(C, o, t, 880, .06, .22); mallet(C, o, t + .08, 659.25, .06, .26); },
+  pin:    (C, o, t) => { tone(C, o, t, {f: 1318.5, g: .06, d: .5}); tone(C, o, t + .03, {f: 1975.5, g: .035, d: .6}); hiss(C, o, t, {f: 5000, g: .02, d: .02}); },
+  done:   (C, o, t) => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => mallet(C, o, t + i * .07, f, .07, .34)); },
+  start:  (C, o, t) => { mallet(C, o, t, 392, .06, .2); mallet(C, o, t + .09, 523.25, .06, .26); },
+  morph:  (C, o, t) => { hiss(C, o, t, {f: 300, f2: 1800, q: 1.2, g: .03, a: .08, d: .34}); mallet(C, o, t + .3, 783.99, .06, .3); },
+  drop:   (C, o, t) => { tone(C, o, t, {f: 300, f2: 190, g: .09, d: .07}); hiss(C, o, t, {f: 900, g: .03, d: .02, kind: 'lowpass'}); },
+};
+FEEL.voices = Object.keys(VOICES);
+// Every sound goes through one soft low-pass (the mute felt on a piano), then the volume, then a limiter.
+const MUTE_HZ = 1900;
+function master(C){ const g = C.createGain(), c = C.createDynamicsCompressor(), lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = MUTE_HZ; lp.Q.value = .5; g.gain.value = FEEL.volume * 2.2; c.threshold.value = -16; c.ratio.value = 4; c.attack.value = .003; c.release.value = .12; lp.connect(g); g.connect(c); c.connect(C.destination); g.input = lp; return g; }
+let AC = null, OUT = null, lastAt = 0;
+// What a cue plays in a pack: its own row, else the pack's * row. voice "=" is the cue's own voice, "none" is silence.
+function cueOf(pack, name){ const P = PACK[pack] || {}, r = P[name] || P['*'] || {voice: '=', k: 1, g: 1, d: 1, wave: ''}; const v = r.voice === '=' ? name : r.voice, lv = P.level ? P.level.g : 1; return VOICES[v] ? {v, m: lv === 1 ? r : Object.assign({}, r, {g: r.g * lv})} : null; }
+FEEL.cueOf = cueOf;
+function voice(C, out, t, e){ MOD = e.m; try { VOICES[e.v](C, out, t, e.p || {}); } finally { MOD = {k: 1, g: 1, d: 1, wave: ''}; } }
+// p.el (optional) is the element the cue is about: its theme decides the pack. p.delay is seconds from now.
+// A caption per sound, as games do: a short line at the bottom left says what the cue was (cues.csv). Captions have
+// their own switch, so they also work with the sound off.
+const CAP = {}; (ROWS.cues || []).forEach(r => { CAP[r.cue] = r.caption; });
+FEEL.captions = store.get('derpy-captions') === 'on';
+let capT = 0;
+function caption(name){ const t = CAP[name]; if (!FEEL.captions || !t) return; let c = document.getElementById('feelcap'); if (!c){ c = document.createElement('div'); c.id = 'feelcap'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); }
+  c.textContent = '♪ ' + t; c.classList.add('on'); clearTimeout(capT); capT = setTimeout(() => c.classList.remove('on'), 1500); FEEL.lastCaption = t; }
+const UI_CUE = {tap: 1, tick: 1, tab: 1, open: 1, close: 1, toggle: 1};
+FEEL.play = function(name, p){
+  if (UI_CUE[name] && !(p && p.force) && !FEEL.on('ui_sounds', p && p.el)) return false;
+  const late = p && p.delay; if (!late) caption(name); else if (FEEL.captions && CAP[name] && name !== 'note') setTimeout(() => caption(name), late * 1000);
+  if (!FEEL.sound) return false;
+  const c = cueOf(FEEL.packAt(p && p.el), name); lastAt = performance.now(); if (!c) return false;
+  const at = (p && p.delay) || 0, q = Object.assign({}, p); delete q.el; delete q.delay;
+  const e = {t: (lastAt - FEEL.t0) / 1000 + at, name, v: c.v, m: {k: c.m.k, g: c.m.g, d: c.m.d, wave: c.m.wave}, p: q};
+  FEEL.log.push(e); if (FEEL.log.length > 5000) FEEL.log.shift();
+  try { if (!AC){ AC = new (window.AudioContext || window.webkitAudioContext)(); OUT = master(AC); }
+    if (AC.state === 'suspended') AC.resume();
+    voice(AC, OUT.input, AC.currentTime + .005 + at, e); } catch (err) {}
+  return true;
+};
+// One note of an instrument, outside the cue packs (the music toy's pads). v is a voice, p.f its pitch in Hz, g its level.
+FEEL.note = function(v, p, g, delay){
+  if (!FEEL.sound || !VOICES[v]) return false;
+  const e = {t: FEEL.now() + (delay || 0), name: 'pad', v, m: {k: 1, g: g == null ? 1 : g, d: 1, wave: ''}, p: p || {}};
+  FEEL.log.push(e); if (FEEL.log.length > 5000) FEEL.log.shift();
+  try { if (!AC){ AC = new (window.AudioContext || window.webkitAudioContext)(); OUT = master(AC); }
+    if (AC.state === 'suspended') AC.resume();
+    voice(AC, OUT.input, AC.currentTime + .005 + (delay || 0), e); } catch (err) {}
+  return true;
+};
+// The log as a WAV file (16-bit stereo, 48 kHz), rendered offline with the voices above. from/to are seconds on the log's clock.
+FEEL.wav = async function(from, to){
+  const sr = 48000, len = Math.max(1, Math.ceil((to - from) * sr)), C = new OfflineAudioContext(2, len, sr), out = master(C);
+  FEEL.log.filter(e => e.t >= from - .01 && e.t < to).forEach(e => voice(C, out.input, Math.max(0, e.t - from), e));
+  const buf = await C.startRendering(), L = buf.getChannelData(0), R = buf.getChannelData(1), dv = new DataView(new ArrayBuffer(44 + len * 4));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + len * 4, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, len * 4, true);
+  for (let i = 0; i < len; i++){ dv.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); dv.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
+  let s = ''; const u = new Uint8Array(dv.buffer); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s);
+};
+FEEL.now = () => (performance.now() - FEEL.t0) / 1000;
+
+// ------------------------------------------------------------------ the header: a sound button and the Feel menu
+const escH = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function setSound(on){ FEEL.sound = !!on; store.set('derpy-sound', on ? 'on' : 'off'); store.set('derpy-snap-sound', on ? 'on' : 'off'); if (window.SNAP) window.SNAP.sound = !!on; paintCtl(); if (on) FEEL.play('toggle', {on: true, force: true}); announce(on ? 'Sound on.' : 'Sound off.'); }
+function setLess(on){ FEEL.less = !!on; store.set('derpy-motion', on ? 'less' : 'full'); paintBody(); paintCtl(); movePill(true); if (on) clearFx(); FEEL.play('toggle', {on: !on}); announce(on ? 'Less motion: lines, pulses and slides are off.' : 'Full motion.'); }
+FEEL.setSound = setSound; FEEL.setLess = setLess;
+const LOOK = {}; (ROWS.looks || []).forEach(r => { (LOOK[r.look] = LOOK[r.look] || {})[r.var] = r.value; });
+FEEL.looks = LOOK;
+function swatch(t){ const l = LOOK[t.look] || {'f-bg': '#f6f5f2', 'f-panel': '#ffffff', 'f-accent': '#4b3fd1', 'f-ink': '#1c1c21'}; return `<span class="feel-sw" aria-hidden="true">${['f-bg', 'f-panel', 'f-accent', 'f-ink'].map(k => `<i style="background:${escH(l[k])}"></i>`).join('')}</span>`; }
+function menuHTML(){
+  const T = THEME[FEEL.theme], pack = FEEL.pack || T.sound_pack, os = osCalm(), set = SET[T.motion_set] || {};
+  const th = t => `<label class="feel-th${t.theme === FEEL.theme ? ' on' : ''}"><input type="radio" name="feeltheme" value="${escH(t.theme)}"${t.theme === FEEL.theme ? ' checked' : ''}><span><b>${swatch(t)}${escH(t.name)}</b><small>${escH(t.description)}</small></span></label>`;
+  const fun = ROWS.themes.filter(t => t.kind === 'fun'); // the professional themes lead; the fun ones are one line until asked for
+  const funHTML = fun.length ? `<details class="feel-fun"${FEEL.funOpen || T.kind === 'fun' ? ' open' : ''}><summary>Fun themes <small>${fun.length} more, from ${escH(fun[0].name)} to ${escH(fun[fun.length - 1].name)}</small></summary>${fun.map(th).join('')}</details>` : '';
+  const themes = `<div class="feel-kind">Professional</div>${ROWS.themes.filter(t => t.kind !== 'fun').map(th).join('')}${funHTML}`;
+  const packs = Object.keys(PACK).map(k => `<option value="${escH(k)}"${k === pack ? ' selected' : ''}>${escH(k[0].toUpperCase() + k.slice(1))}${k === T.sound_pack ? ' (theme)' : ''}</option>`).join('');
+  const tricks = ROWS.tricks.map(t => { const on = t.trick in FEEL.tricks ? FEEL.tricks[t.trick] : (t.trick in set ? set[t.trick] : true), dis = !SOUND_TRICK[t.trick] && FEEL.calm();
+    return `<label class="feel-tr" title="${escH(t.what)}"><input type="checkbox" data-feeltrick="${escH(t.trick)}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span>${escH(t.label)}</span></label>`; }).join('');
+  const changed = FEEL.pack || Object.keys(FEEL.tricks).length;
+  return `<h4>Theme <small>for the whole of Studio; a tile can take its own from its ♪ menu</small></h4><div class="feel-ths" role="radiogroup" aria-label="Theme">${themes}</div>
+    <div class="feel-row"><label class="feel-tr" title="Build, Dashboard, Flows and Hybrids each get their own colour, and so does each chart on a dashboard. Applies to themes that have no colours of their own (Studio and Quiet)."><input type="checkbox" data-feelvaried${FEEL.varied ? ' checked' : ''}${THEME[FEEL.theme].look ? ' disabled' : ''}><span>Varied colours <small>each area and each chart gets its own</small></span></label></div>
+    <h4>Sounds <small>all made in the page, no files</small></h4><div class="feel-row"><label class="feel-tr"><input type="checkbox" data-feelsound${FEEL.sound ? ' checked' : ''}><span>Sound on</span></label><label class="feel-tr" title="A short line at the bottom left names each sound, with the sound on or off"><input type="checkbox" data-feelcap${FEEL.captions ? ' checked' : ''}><span>Captions</span></label><label>Pack <select data-feelpack aria-label="Sound pack">${packs}</select></label><label>Volume <input type="range" data-feelvol min="0" max="100" step="5" value="${Math.round(FEEL.volume * 100)}" aria-label="Volume"></label><button type="button" class="feel-lnk" data-feeltry>▶ Try it</button></div>
+    <div class="feel-row"><label class="feel-tr"><input type="checkbox" data-feelless${FEEL.calm() ? ' checked' : ''}${os && !FEEL.less ? ' disabled' : ''}><span>Less motion (turns off everything that moves)</span></label>${changed ? '<button type="button" class="feel-lnk" data-feelreset>Back to the theme’s own</button>' : ''}</div>
+    <details class="feel-more"${FEEL.moreOpen ? ' open' : ''}><summary>Choose each interaction <small>${os && !FEEL.less ? 'your system asks for reduced motion, so the moving ones are off' : ROWS.tricks.length + ' effects you can switch on or off'}</small></summary><div class="feel-trs">${tricks}</div></details>`;
+}
+function paintCtl(){
+  const s = $('#feelsound'), m = $('#feelopen'); if (!s) return;
+  s.setAttribute('aria-pressed', FEEL.sound); s.setAttribute('aria-label', 'Sound'); s.innerHTML = `<span aria-hidden="true">${FEEL.sound ? '\u{1F50A}' : '\u{1F507}'}</span><span class="lb">Sound ${FEEL.sound ? 'on' : 'off'}</span>`;
+  s.title = FEEL.sound ? 'Sound is on: snaps, filters and refusals each have a cue. Click to mute.' : 'Sound is off. Click for soft cues on snaps, filters and refusals (all made in the page, no files).';
+  m.innerHTML = `<span aria-hidden="true">✦</span><span class="lb">Feel: ${escH(THEME[FEEL.theme].name)}${FEEL.calm() ? ' · less motion' : ''}</span><span aria-hidden="true">▾</span>`;
+  const pop = $('#feelmenu'); if (pop && !pop.hidden){ const f = document.activeElement, inside = !!(f && pop.contains(f)), key = inside ? (f.dataset.feeltrick ? `[data-feeltrick="${f.dataset.feeltrick}"]` : f.name === 'feeltheme' ? `input[name=feeltheme][value="${f.value}"]` : f.matches('[data-feelpack]') ? '[data-feelpack]' : f.matches('[data-feelsound]') ? '[data-feelsound]' : f.matches('[data-feelcap]') ? '[data-feelcap]' : f.matches('[data-feelvol]') ? '[data-feelvol]' : f.matches('[data-feelless]') ? '[data-feelless]' : f.matches('[data-feelvaried]') ? '[data-feelvaried]' : null) : null;
+    pop.innerHTML = menuHTML(); const again = (key && $(key, pop)) || (inside && ($('input[name=feeltheme]:checked', pop) || $('input', pop))); again && again.focus(); }
+}
+function liveEl(){ let l = $('#feellive'); if (!l){ l = document.createElement('div'); l.id = 'feellive'; l.className = 'feel-sr'; l.setAttribute('aria-live', 'polite'); l.setAttribute('role', 'status'); document.body.appendChild(l); } return l; }
+FEEL.announce = say => announce(say);
+function announce(say){ const l = liveEl(); l.textContent = ''; setTimeout(() => { l.textContent = say; }, 40); }
+function openMenu(on){
+  const pop = $('#feelmenu'), b = $('#feelopen'); if (!pop) return; on = on == null ? pop.hidden : on; pop.hidden = !on; b.setAttribute('aria-expanded', on);
+  if (on){ pop.innerHTML = menuHTML(); const r = b.getBoundingClientRect(); pop.style.top = (r.bottom + 6) + 'px'; pop.style.right = Math.max(8, innerWidth - r.right) + 'px'; const f = $('input:checked', pop) || $('input', pop); f && f.focus(); FEEL.play('open'); } else FEEL.play('close');
+}
+FEEL.openMenu = openMenu;
+function mountCtl(){
+  if ($('#feelctl')) return;
+  const g = document.createElement('span'); g.id = 'feelctl'; g.className = 'feel-ctl'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Sound and feel');
+  g.innerHTML = '<button type="button" id="feelsound" class="feel-btn"></button><button type="button" id="feelopen" class="feel-btn" aria-haspopup="dialog" aria-expanded="false" title="Themes, sound packs and which interactions run"></button>';
+  const h = $('header'), before = h && ($('#cmdbtn', h) || null);
+  if (h) h.insertBefore(g, before); else { g.classList.add('float'); document.body.appendChild(g); }
+  const pop = document.createElement('div'); pop.id = 'feelmenu'; pop.className = 'feel-menu'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Feel: theme, sounds and interactions'); document.body.appendChild(pop);
+  $('#feelsound').addEventListener('click', () => setSound(!FEEL.sound)); $('#feelopen').addEventListener('click', () => openMenu());
+  pop.addEventListener('change', e => { const t = e.target;
+    if (t.name === 'feeltheme') FEEL.setTheme(t.value); else if (t.matches('[data-feelpack]')) FEEL.setPack(t.value); else if (t.dataset.feeltrick) FEEL.setTrick(t.dataset.feeltrick, t.checked);
+    else if (t.matches('[data-feelvaried]')) FEEL.setVaried(t.checked); else if (t.matches('[data-feelsound]')) setSound(t.checked); else if (t.matches('[data-feelless]')) setLess(t.checked);
+    else if (t.matches('[data-feelcap]')){ FEEL.captions = t.checked; store.set('derpy-captions', t.checked ? 'on' : 'off'); if (t.checked) caption('toggle'); announce(t.checked ? 'Sound captions on.' : 'Sound captions off.'); } });
+  pop.addEventListener('input', e => { if (e.target.matches('[data-feelvol]')){ FEEL.volume = +e.target.value / 100; store.set('derpy-volume', String(FEEL.volume)); if (OUT) OUT.gain.value = FEEL.volume * 2.2; } });
+  pop.addEventListener('click', e => { if (e.target.closest('[data-feelreset]')){ FEEL.pack = null; FEEL.tricks = {}; save(); paintBody(); paintCtl(); }
+    if (e.target.closest('[data-feeltry]')){ const was = FEEL.sound; FEEL.sound = true; FEEL.play('snap'); [0, 1, 2, 3].forEach(i => FEEL.play('note', {i, delay: .25 + i * .11})); FEEL.play('refuse', {delay: .9}); FEEL.play('done', {delay: 1.35}); FEEL.sound = was; } });
+  document.addEventListener('pointerdown', e => { if (!pop.hidden && !e.target.closest('#feelmenu,#feelopen')) openMenu(false); if (!e.target.closest('#feeltile,[data-feeltile]')) closeTileMenu(); });
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!pop.hidden){ e.stopPropagation(); openMenu(false); $('#feelopen').focus(); } else if ($('#feeltile')){ e.stopPropagation(); const b = closeTileMenu(); b && b.focus(); } }, true);
+  // the menu is a dialog: Tab stays inside it until it is closed
+  pop.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const fs = $$('input,select,button,summary', pop).filter(x => !x.disabled && x.offsetParent && (x.type !== 'radio' || x.checked)); if (!fs.length) return;
+    const k = fs.indexOf(document.activeElement); if (e.shiftKey ? k <= 0 : k === fs.length - 1){ e.preventDefault(); fs[e.shiftKey ? fs.length - 1 : 0].focus(); } });
+  pop.addEventListener('toggle', e => { if (e.target.matches('details.feel-fun')) FEEL.funOpen = e.target.open; else if (e.target.matches('details')) FEEL.moreOpen = e.target.open; }, true);
+  liveEl(); paintCtl();
+}
+// ------------------------------------------------------------------ a tile's own theme, and "hear this chart"
+function closeTileMenu(){ const m = $('#feeltile'); if (!m) return null; const i = m.dataset.ti; m.remove(); const b = $(`#tiles .tile[data-ti="${i}"] [data-feeltile]`); b && b.setAttribute('aria-expanded', 'false'); return b; }
+function tileMenu(btn){
+  const had = $('#feeltile'), i = +btn.dataset.feeltile; if (had){ const same = +had.dataset.ti === i; closeTileMenu(); if (same) return; }
+  const t = state.dash[i]; if (!t) return; const m = document.createElement('div'); m.id = 'feeltile'; m.className = 'feel-menu tile'; m.dataset.ti = i; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Feel for this tile');
+  const item = (id, name, note) => `<button type="button" role="menuitemradio" aria-checked="${(t.feelTheme || '') === id}" data-feelpick="${escH(id)}"><b>${escH(name)}</b><small>${escH(note)}</small></button>`;
+  const pick = x => `<button type="button" role="menuitemradio" aria-checked="${(t.feelTheme || '') === x.theme}" data-feelpick="${escH(x.theme)}" title="${escH(x.description)}">${swatch(x)}<b>${escH(x.name)}</b></button>`;
+  m.innerHTML = `<h4>This tile’s feel</h4>${item('', 'Same as the dashboard', 'Now: ' + THEME[FEEL.theme].name)}<div class="feel-grid">${ROWS.themes.map(pick).join('')}</div><h4>Listen</h4><button type="button" role="menuitem" data-feelhear><b>▶ Hear this chart</b><small>Plays its marks left to right, higher for bigger. Turns sound on for the run.</small></button>`;
+  document.body.appendChild(m); const r = btn.getBoundingClientRect(); m.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8)) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - 290, r.right - 280)) + 'px'; btn.setAttribute('aria-expanded', 'true'); FEEL.play('open');
+  m.addEventListener('click', e => { const p = e.target.closest('[data-feelpick]');
+    if (p){ if (p.dataset.feelpick) t.feelTheme = p.dataset.feelpick; else delete t.feelTheme; closeTileMenu(); renderDash(); const b = $(`#tiles .tile[data-ti="${i}"] [data-feeltile]`); b && b.focus(); FEEL.play('done', {el: b}); announce(`${t.title}: ${t.feelTheme ? THEME[t.feelTheme].name + ' theme' : 'the dashboard’s theme'}.`); }
+    else if (e.target.closest('[data-feelhear]')){ closeTileMenu(); FEEL.hear($(`#tiles .tile[data-ti="${i}"]`)); } });
+  m.addEventListener('keydown', e => { const bs = $$('button', m), k = bs.indexOf(document.activeElement); if (['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(e.key)){ e.preventDefault(); bs[(k + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1) + bs.length) % bs.length].focus(); } });
+  ($('[aria-checked=true]', m) || $('button', m)).focus();
+}
+function tileButtons(){ $$('#tiles .tile').forEach(el => { const i = +el.dataset.ti, t = state.dash[i] || {}; if (t.feelTheme && THEME[t.feelTheme]){ el.dataset.feel = t.feelTheme; const lk = THEME[t.feelTheme].look || 'studio'; el.dataset.feelLook = lk; if (isDark(lk)){ el.dataset.feelDark = '1'; delete el.dataset.feelLight; } else { el.dataset.feelLight = '1'; delete el.dataset.feelDark; } } else { delete el.dataset.feel; delete el.dataset.feelDark; const sl = variedNow() && TILE_LOOKS ? SURF['tile:' + (i % TILE_LOOKS)] : ''; if (sl){ el.dataset.feelLook = sl; el.dataset.feelLight = '1'; } else { delete el.dataset.feelLook; delete el.dataset.feelLight; } }
+  const tb = $('.tb', el); if (!tb || $('[data-feeltile]', tb)) return; const b = document.createElement('button'); b.type = 'button'; b.dataset.feeltile = i; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'Feel and sound for ' + (t.title || 'this tile')); b.title = 'This tile’s theme, and hear the chart'; b.textContent = '♪'; if (t.feelTheme) b.classList.add('own');
+  tb.insertBefore(b, $('[data-tedit]', tb) || tb.firstChild); }); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-feeltile]'); if (b){ e.stopPropagation(); tileMenu(b); } }, true);
+// A mark's height on the page stands for its value: 0 (lowest) to 7 (highest) on the pack's scale.
+function markLevel(m){ const svg = m.ownerSVGElement; if (!svg) return 3; const r = m.getBoundingClientRect(), s = svg.getBoundingClientRect(); if (!s.height) return 3;
+  const tall = m.tagName === 'rect' && r.height > r.width * .6 ? r.height / s.height : m.tagName === 'rect' ? r.width / s.width : 1 - (r.top + r.height / 2 - s.top) / s.height; return Math.max(0, Math.min(7, Math.round(tall * 8.5))); }
+let lastMark = null, lastMarkAt = 0;
+document.addEventListener('pointerover', e => { const m = e.target.closest && e.target.closest('svg [data-dv], svg .fl-node, svg .fl-link'); if (!m || m === lastMark || !FEEL.sound) return; lastMark = m;
+  const n = performance.now(); if (n - lastMarkAt < 70 || !FEEL.on('mark_tones', m)) return; lastMarkAt = n; FEEL.play('mark', {el: m, i: markLevel(m)}); const keep = lastAt; later(0, () => { lastAt = keep; }); }, true);
+// Play a chart: its marks from left to right, each lit as it sounds.
+FEEL.hear = async function(host){
+  if (!host) return 0; const marks = $$('svg [data-dv]', host).filter(m => { const r = m.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !m.classList.contains('dv-hit'); }).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+  if (!marks.length){ announce('This tile has no chart marks to play.'); return 0; }
+  const was = FEEL.sound, gap = Math.max(45, Math.min(160, 3200 / marks.length)); FEEL.sound = true; FEEL.hearing = true; announce(`Playing ${marks.length} marks, left to right.`);
+  for (const m of marks){ if (!m.isConnected || !FEEL.hearing) break; FEEL.play('note', {el: m, i: markLevel(m)}); m.classList.add('feel-play'); later(gap * 1.6, () => m.classList.remove('feel-play')); await new Promise(r => later(gap, r)); }
+  FEEL.hearing = false; FEEL.sound = was; return marks.length;
+};
+
+// ------------------------------------------------------------------ the overlay everything is drawn on
+let FX = null;
+function fx(){ if (FX && document.body.contains(FX)) return FX; FX = svgEl('svg', {id: 'feelfx', 'aria-hidden': 'true', focusable: 'false'}); document.body.appendChild(FX); return FX; }
+function clearFx(){ if (FX) FX.innerHTML = ''; $$('.feel-rip').forEach(x => x.remove()); }
+const later = (ms, fn) => setTimeout(fn, ms);
+function anim(el, frames, o){ try { const a = el.animate(frames, Object.assign({easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both'}, o)); return a; } catch (e) { return null; } }
+// a ring that opens from a point
+function ring(x, y, o){ o = o || {}; if (FEEL.calm()) return;
+  const c = svgEl('circle', {cx: x, cy: y, r: o.r || 26, fill: 'none', stroke: o.col || 'var(--accent,#4b3fd1)', 'stroke-width': o.w || 2, class: 'feel-ring'}); c.style.transformOrigin = `${x}px ${y}px`; fx().appendChild(c);
+  const a = anim(c, [{transform: 'scale(.15)', opacity: .9}, {transform: 'scale(1)', opacity: 0}], {duration: o.ms || 520, delay: o.delay || 0}); if (a) a.onfinish = () => c.remove(); else c.remove(); }
+FEEL.ring = ring;
+// press ripple on anything you can press
+const PRESSABLE = 'button,[role=button],[role=option],.chip,.vcard,.uchip,[data-cfd],summary,.obj,.fl-mode,select,input[type=range],input[type=checkbox],a[href]';
+let PTR = {x: 0, y: 0, t: 0};
+document.addEventListener('pointerdown', e => { PTR = {x: e.clientX, y: e.clientY, t: performance.now()};
+  const t = e.target.closest && e.target.closest(PRESSABLE); if (!t || t.disabled || !FEEL.on('press_ripple', t)) return;
+  const r = document.createElement('i'); r.className = 'feel-rip'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.appendChild(r);
+  const a = anim(r, [{transform: 'translate(-50%,-50%) scale(.2)', opacity: .5}, {transform: 'translate(-50%,-50%) scale(1)', opacity: 0}], {duration: 420}); if (a) a.onfinish = () => r.remove(); else r.remove();
+}, true);
+
+// ------------------------------------------------------------------ plain presses: a soft tap unless the action made its own sound
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('button,[role=button],[role=option],.chip,.vcard,summary,a[href],input[type=checkbox]'); if (!t || t.closest('#feelctl')) return;
+  const before = lastAt, tab = t.closest('header nav') && t.dataset.tab;
+  later(0, () => { if (lastAt !== before) return; FEEL.play(tab ? 'tab' : 'tap'); });
+}, true);
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('select')) FEEL.play('tap'); }, true);
+let lastTick = 0;
+document.addEventListener('input', e => { if (e.target.matches && e.target.matches('input[type=range]')){ const n = performance.now(); if (n - lastTick > 55){ lastTick = n; FEEL.play('tick'); } } }, true);
+
+// ------------------------------------------------------------------ the tab marker slides
+let PILL = null;
+function movePill(now){
+  const nav = $('#tabs'); if (!nav) return; const on = $('button.on', nav);
+  if (!PILL){ PILL = document.createElement('i'); PILL.className = 'feel-pill'; PILL.setAttribute('aria-hidden', 'true'); nav.insertBefore(PILL, nav.firstChild); now = true; }
+  if (!on){ PILL.style.opacity = 0; return; }
+  if (now || !FEEL.on('tab_slide', null)){ PILL.style.transition = 'none'; later(60, () => { PILL.style.transition = ''; }); }
+  PILL.style.opacity = 1; PILL.style.width = on.offsetWidth + 'px'; PILL.style.height = on.offsetHeight + 'px'; PILL.style.transform = `translate(${on.offsetLeft}px,${on.offsetTop}px)`;
+}
+window.addEventListener('resize', () => movePill(true));
+
+// ------------------------------------------------------------------ progress strip: shown while something is really running
+function busy(d){ FEEL.busy = Math.max(0, FEEL.busy + d); let b = $('#feelbar'); if (!b){ b = document.createElement('div'); b.id = 'feelbar'; b.setAttribute('role', 'progressbar'); b.setAttribute('aria-label', 'Working'); b.innerHTML = '<i></i>'; document.body.appendChild(b); }
+  b.classList.toggle('on', FEEL.busy > 0); b.setAttribute('aria-hidden', FEEL.busy > 0 ? 'false' : 'true'); }
+FEEL.track = async function(promise){ busy(1); try { return await promise; } finally { busy(-1); } };
+
+// ------------------------------------------------------------------ Dashboard: the wave
+// What each tile did with the dashboard's filters, and what it showed. Compared before and after a redraw.
+const hasDash = typeof window.renderDash === 'function' && window.DASH && typeof state !== 'undefined';
+function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h; }
+function filterSig(){ return JSON.stringify([state.slicers, state.dashFocus]); }
+function tileSnap(){ return $$('#tiles .tile').map(el => { const t = state.dash[+el.dataset.ti] || {}, body = [...el.children].filter(c => !c.matches('.tb,h5,.uses,.meta,.dsl-badges'));
+  const cells = new Map(); $$('td,.dv-kpi b,.dv-kpi .v', el).forEach(td => { const tr = td.closest('tr'); const k = (tr ? tr.children[0].textContent + '|' + [...tr.children].indexOf(td) : td.className + [...td.parentNode.children].indexOf(td)); cells.set(k, td.textContent); });
+  return {title: t.title, body: hash(body.map(c => c.outerHTML.replace(/ class="[^"]*"/g, '')).join('')), cells}; }); }
+function edgePoint(r, x, y){ // the point on a box's edge nearest to (x, y), a little inside it
+  const cx = Math.max(r.left + 16, Math.min(r.right - 16, x)), cy = Math.max(r.top + 14, Math.min(r.bottom - 14, y));
+  if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return null; return {x: cx, y: cy}; }
+function line(a, b, o){
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, k = Math.min(60, d * .18), mx = (a.x + b.x) / 2 - dy / d * k, my = (a.y + b.y) / 2 + dx / d * k;
+  const end = o.short ? {x: a.x + (b.x - a.x) * .86, y: a.y + (b.y - a.y) * .86} : b;
+  const p = svgEl('path', {d: `M${a.x.toFixed(1)},${a.y.toFixed(1)}Q${mx.toFixed(1)},${my.toFixed(1)} ${end.x.toFixed(1)},${end.y.toFixed(1)}`, fill: 'none', stroke: o.col, 'stroke-width': o.short ? 1.6 : 2.2, 'stroke-linecap': 'round', class: 'feel-line' + (o.short ? ' no' : '')});
+  fx().appendChild(p); const L = p.getTotalLength();
+  if (o.short) p.setAttribute('stroke-dasharray', '5 5'); else { p.setAttribute('stroke-dasharray', L); }
+  const a1 = o.short ? anim(p, [{opacity: 0}, {opacity: .8, offset: .3}, {opacity: .8, offset: .7}, {opacity: 0}], {duration: o.ms + 520, delay: o.delay, easing: 'linear'})
+    : anim(p, [{strokeDashoffset: L, opacity: .95}, {strokeDashoffset: 0, opacity: .95, offset: .55}, {strokeDashoffset: 0, opacity: 0}], {duration: o.ms + 420, delay: o.delay, easing: 'cubic-bezier(.3,.6,.3,1)'});
+  if (a1) a1.onfinish = () => p.remove(); else p.remove();
+  // the head of the line: a dot that rides it
+  const dot = svgEl('circle', {r: o.short ? 3 : 4.2, fill: o.col, class: 'feel-dot'}); fx().appendChild(dot); const t0 = performance.now() + o.delay;
+  const step = now => { const u = (now - t0) / (o.ms * .58); if (u < 0){ dot.setAttribute('opacity', 0); return requestAnimationFrame(step); } if (u >= 1 || !dot.isConnected){ dot.remove(); return; }
+    const e = 1 - Math.pow(1 - u, 2.2), q = p.isConnected ? p.getPointAtLength(L * e) : end; dot.setAttribute('cx', q.x); dot.setAttribute('cy', q.y); dot.setAttribute('opacity', 1); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+  return end;
+}
+// One-shot effects run through the Web Animations API, so no class or attribute of the page's own elements changes
+// (other modules and their tests read those).
+const FRAMES = {
+  'feel-hit': a => [[{boxShadow: `0 0 0 0 color-mix(in srgb,${a} 70%,transparent)`}, {boxShadow: `0 0 0 4px color-mix(in srgb,${a} 55%,transparent),0 8px 26px rgba(40,30,120,.16)`, offset: .35}, {boxShadow: '0 0 0 12px transparent'}], {duration: 900}],
+  'feel-chg': a => [[{backgroundColor: 'transparent'}, {backgroundColor: `color-mix(in srgb,${a} 28%,transparent)`, offset: .18}, {backgroundColor: 'transparent'}], {duration: 1100, easing: 'ease-out'}],
+  'feel-nod': () => [[{transform: 'none'}, {transform: 'translateX(-4px)', offset: .2}, {transform: 'translateX(4px)', offset: .45}, {transform: 'translateX(-2px)', offset: .7}, {transform: 'none'}], {duration: 500, easing: 'ease-in-out'}],
+  'feel-pop': () => [[{transform: 'scale(.7)', opacity: .2}, {transform: 'none', opacity: 1}], {duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)'}],
+  'feel-bump': () => [[{transform: 'scale(1)'}, {transform: 'scale(1.6)', offset: .4}, {transform: 'scale(1)'}], {duration: 450, easing: 'cubic-bezier(.34,1.56,.64,1)'}],
+  'feel-in': () => [[{opacity: .25, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 200}],
+  'feel-toast': () => [[{marginBottom: '-14px', opacity: 0}, {marginBottom: '0', opacity: 1}], {duration: 300, easing: 'cubic-bezier(.34,1.56,.64,1)'}],
+};
+const RUN = new WeakMap();
+function restart(el, name, delay){
+  if (FEEL.calm() || !el.animate) return null; const k = RUN.get(el) || {}; if (k[name]) try { k[name].cancel(); } catch (e) {}
+  const accent = getComputedStyle(el).getPropertyValue('--accent').trim() || '#4b3fd1', [frames, o] = FRAMES[name](accent);
+  if (name === 'feel-bump' && getComputedStyle(el).display === 'inline') el.style.display = 'inline-block';
+  const a = anim(el, frames, Object.assign({delay: delay || 0, fill: 'none'}, o)); k[name] = a; RUN.set(el, k); FEEL.ran = (FEEL.ran || 0) + 1; (FEEL.last = FEEL.last || {})[name] = el; return a;
+}
+function wave(before, sigBefore, why){
+  const tiles = $$('#tiles .tile'), after = tileSnap(), sigNow = filterSig(), filterChanged = sigNow !== sigBefore;
+  if (!before || before.length !== after.length || !tiles.length) return;
+  const plans = state.dash.map(window.DASH.plan), F = state.dashFocus;
+  // where it starts: the mark just clicked, or the slicer chip that changed, or the source tile
+  let o = null; const fresh = performance.now() - PTR.t < 700;
+  const chip = why.dim && $(`#dashslicers [data-dslwrap="${why.dim}"]`);
+  if (chip){ const r = chip.getBoundingClientRect(); o = {x: r.left + r.width / 2, y: r.top + r.height / 2}; }
+  else if (fresh && document.elementFromPoint(PTR.x, PTR.y) && $('#v-dash') && $('#v-dash').contains(document.elementFromPoint(PTR.x, PTR.y))) o = {x: PTR.x, y: PTR.y};
+  else { const si = plans.findIndex(p => p.src), el = si >= 0 ? tiles[si] : $('#dashslicers'); if (el){ const r = el.getBoundingClientRect(); o = {x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 120)}; } }
+  let hits = 0, cant = 0, drawn = 0; const order = [];
+  tiles.forEach((el, i) => { const P = plans[i] || {};
+    // a tile the change can't reach: the slicer that changed misses one of its facts, or the pick does
+    const refused = filterChanged && !P.src && !!(why.dim ? (P.notOn || []).some(x => x.dim === why.dim) : P.cfNot);
+    const changed = !refused && !P.src && before[i].body !== after[i].body;
+    if (!changed && !refused) return;
+    const r = el.getBoundingClientRect(), d = o ? Math.hypot(r.left + r.width / 2 - o.x, r.top + r.height / 2 - o.y) : 0;
+    order.push({el, i, changed, refused, r, d}); });
+  order.sort((a, b) => a.d - b.d);
+  if (filterChanged && o && order.length && FEEL.on('origin_ring', $('#tiles'))) ring(o.x, o.y, {r: 34});
+  order.forEach(w => { const delay = filterChanged && o ? Math.round(60 + Math.min(520, w.d * .42)) : 0, ms = 380 + Math.min(260, w.d * .25);
+    const end = filterChanged && o && FEEL.on('wave_lines', w.el) ? edgePoint(w.r, o.x, o.y) : null;
+    if (end){ drawn++; line(o, end, {col: w.refused ? '#9a9aa3' : 'var(--accent,#4b3fd1)', delay, ms, short: w.refused}); }
+    const land = delay + (end ? ms * .58 : 0);
+    if (w.refused){ cant++; const b = $('.dsl-badge.no', w.el); if (b && FEEL.on('refusal_nod', w.el)) restart(b, 'feel-nod', land); if (filterChanged) FEEL.play('bonk', {delay: land / 1000, el: w.el}); return; }
+    if (FEEL.on('tile_pulse', w.el)) restart(w.el, 'feel-hit', land); const flash = FEEL.on('cell_flash', w.el);
+    // the cells whose text changed
+    $$('td,.dv-kpi b,.dv-kpi .v', w.el).forEach(td => { const tr = td.closest('tr'); const k = (tr ? tr.children[0].textContent + '|' + [...tr.children].indexOf(td) : td.className + [...td.parentNode.children].indexOf(td)); const old = before[w.i].cells.get(k);
+      if (flash && old != null && old !== td.textContent && !td.querySelector('table')) restart(td, 'feel-chg', land); });
+    if (filterChanged && FEEL.on('tile_notes', w.el)) FEEL.play('note', {i: hits, delay: land / 1000, el: w.el}); hits++; });
+  if (!filterChanged) return;
+  const cleared = !F && !state.slicers.some(s => window.DASH.active(s));
+  if (cleared && sigBefore !== sigNow) FEEL.play('clear'); else if (order.length) FEEL.play('wave');
+  // a slicer chip that just arrived pops in
+  if (why.added){ const c = $(`#dashslicers [data-dslwrap="${why.added}"]`); c && restart(c, 'feel-pop', 0); }
+  FEEL.lastWave = {hits, cant, lines: drawn, at: FEEL.now()};
+}
+if (hasDash){
+  const baseDash = renderDash; let lastTab = state.tab;
+  renderDash = function(){
+    const visible = state.tab === 'dash' && lastTab === 'dash', before = visible ? tileSnap() : null;
+    // which slicer the change is about: the one whose values differ from what the last redraw saw
+    const prev = renderDash.seen || {}, now = {}; state.slicers.forEach(s => { now[s.dim] = JSON.stringify(s); });
+    const out = baseDash.apply(this, arguments); closeTileMenu(); tileButtons();
+    lastTab = state.tab;
+    const dim = Object.keys(now).find(d => prev[d] !== now[d]) || null, added = Object.keys(now).find(d => !(d in prev)) || null, removed = Object.keys(prev).some(d => !(d in now));
+    const sigWas = renderDash.sig; renderDash.seen = now; renderDash.sig = filterSig();
+    if (visible && before) try { wave(before, sigWas, {dim, added, kind: dim || removed ? 'slicer' : 'pick'}); } catch (e) { FEEL.err = e; }
+    return out;
+  };
+  renderDash.sig = filterSig(); renderDash.seen = {}; state.slicers.forEach(s => { renderDash.seen[s.dim] = JSON.stringify(s); });
+}
+
+// ------------------------------------------------------------------ Flows: streams along the bands, in the direction of travel
+// A band's path is its top edge out and its bottom edge back; the centre line is the mean of the two.
+function centre(d){
+  const n = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number); if (n.length !== 16 || !/^M[^C]+C[^L]+L[^C]+C[^Z]+Z$/.test(d)) return null;
+  const P = [[n[0], n[1]], [n[2], n[3]], [n[4], n[5]], [n[6], n[7]]], Q = [[n[14], n[15]], [n[12], n[13]], [n[10], n[11]], [n[8], n[9]]];
+  const m = P.map((p, i) => [(p[0] + Q[i][0]) / 2, (p[1] + Q[i][1]) / 2]), w = Math.min(Math.hypot(P[0][0] - Q[0][0], P[0][1] - Q[0][1]), Math.hypot(P[3][0] - Q[3][0], P[3][1] - Q[3][1]));
+  return {d: `M${m[0][0].toFixed(1)},${m[0][1].toFixed(1)}C${m[1][0].toFixed(1)},${m[1][1].toFixed(1)} ${m[2][0].toFixed(1)},${m[2][1].toFixed(1)} ${m[3][0].toFixed(1)},${m[3][1].toFixed(1)}`, w};
+}
+FEEL.centre = centre;
+function streams(svg, links, cls, ms){
+  let g = $('g.feel-streams', svg); if (!g){ g = svgEl('g', {class: 'feel-streams', 'aria-hidden': 'true'}); const after = $('g.fl-links', svg); after ? after.after(g) : svg.appendChild(g); }
+  $$('path.' + cls, g).forEach(p => p.remove());
+  if (!FEEL.on('flow_streams', svg)) return 0; let n = 0;
+  links.forEach(l => { const c = centre(l.getAttribute('d') || ''); if (!c || c.w < .6) return;
+    const p = svgEl('path', {d: c.d, class: 'feel-stream ' + cls, 'stroke-width': Math.max(1.4, Math.min(5, c.w * .5)).toFixed(1)}); p.dataset.for = l.dataset.key || ''; g.appendChild(p); n++; });
+  if (ms) later(ms, () => $$('path.' + cls, g).forEach(p => { const a = anim(p, [{opacity: .75}, {opacity: 0}], {duration: 500}); if (a) a.onfinish = () => p.remove(); else p.remove(); }));
+  return n;
+}
+function flowsWire(){
+  const host = $('#v-flows') || $('.fl-wrap'); if (!host) return;
+  let timer = 0, lastMode = null, hov = null;
+  const svgOf = () => $('.fl-canvas svg.fl-svg', host);
+  const refresh = () => { const svg = svgOf(); if (!svg || !svg.isConnected) return; const all = $$('g.fl-links > path.fl-link', svg).filter(p => !p.style.pointerEvents);
+    FEEL.lastStreams = FEEL.on('stream_auto', svg) ? streams(svg, all.filter(p => !p.classList.contains('fl-dim')), 'once', 2200) : 0; streams(svg, all.filter(p => p.classList.contains('fl-lit')), 'lit', 0); };
+  const mo = new MutationObserver(ms => {
+    if (ms.every(m => m.target.closest && m.target.closest('.feel-streams'))) return;
+    const svg = svgOf(); if (!svg) return; const mode = (svg.getAttribute('class') || '').replace(/\s*fl-svg\s*/, '').trim();
+    if (lastMode != null && mode !== lastMode && state.tab === 'flows') FEEL.play('morph'); lastMode = mode;
+    clearTimeout(timer); timer = later(820, refresh); });
+  const arm = () => { const svg = svgOf(); if (!svg || svg.__feel) return; svg.__feel = true; mo.observe(svg, {subtree: true, attributes: true, attributeFilter: ['d', 'class'], childList: true});
+    svg.addEventListener('pointerover', e => { const l = e.target.closest('path.fl-link'); if (l === hov) return; hov = l; streams(svg, l ? [l] : [], 'hov', 0); });
+    svg.addEventListener('pointerleave', () => { hov = null; streams(svg, [], 'hov', 0); });
+    svg.addEventListener('focusin', e => { const l = e.target.closest && e.target.closest('path.fl-link'); streams(svg, l ? [l] : [], 'hov', 0); });
+    timer = later(300, refresh); };
+  FEEL.flowsArm = arm; arm();
+}
+// picks on the Flows tab and its linked charts
+if (window.FLOWS){
+  const F = window.FLOWS, basePick = F.pick, baseClear = F.clear;
+  if (basePick) F.pick = function(){ const had = !!state.dashFocus, r = basePick.apply(this, arguments); FEEL.play(state.dashFocus ? 'wave' : had ? 'clear' : 'tap'); if (state.dashFocus && FEEL.on('origin_ring', $('.fl-wrap')) && performance.now() - PTR.t < 700) ring(PTR.x, PTR.y, {r: 30}); later(60, () => { $$('.fl-ltile').forEach((t, i) => { if (FEEL.on('tile_pulse', t)) restart(t, 'feel-hit', 120 + i * 90); if (state.dashFocus) FEEL.play('note', {i, delay: (120 + i * 90) / 1000}); }); }); return r; };
+  if (baseClear) F.clear = function(){ const r = baseClear.apply(this, arguments); if (r) FEEL.play('clear'); return r; };
+}
+
+// ------------------------------------------------------------------ Studio hooks: tabs, pins, the AI build, toasts, snaps
+if (typeof window.switchTab === 'function'){ const base = switchTab; switchTab = function(t){ const was = state.tab, r = base.apply(this, arguments); paintBody(); movePill(); if (was !== t){ const v = $('#v-' + t); if (v && FEEL.on('view_fade', null)) restart(v, 'feel-in', 0); } if (t === 'flows') later(50, () => FEEL.flowsArm && FEEL.flowsArm()); return r; }; }
+if (typeof window.pin === 'function'){ const base = pin; pin = function(){ const r = base.apply(this, arguments); if (r){ FEEL.play('pin'); const n = $('#dashn'); if (n){ restart(n, 'feel-bump', 0); const b = n.getBoundingClientRect(); ring(b.left + b.width / 2, b.top + b.height / 2, {r: 22, col: '#fff'}); } } else FEEL.play('refuse'); return r; }; }
+if (typeof window.runAgent === 'function'){ const base = runAgent; runAgent = function(){ const was = typeof AG !== 'undefined' && AG.running; if (was) return base.apply(this, arguments); FEEL.play('start'); return FEEL.track(base.apply(this, arguments)).then(r => { FEEL.play('done'); return r; }); }; }
+if (typeof window.aiPoint === 'function'){ const base = aiPoint; aiPoint = async function(){ const r = await base.apply(this, arguments); FEEL.play('tap'); return r; }; }
+if (typeof window.toast === 'function'){ const base = toast; toast = function(t){ const el = $('#toast'), was = el && el.classList.contains('on'); const r = base.apply(this, arguments); if (el && !was && FEEL.on('pop_in', null)) restart(el, 'feel-toast', 0); return r; }; }
+// A piece that snaps in (Build shelves, the Flows board, any SnapKit board) gets a ring; a refusal gets a low double knock.
+// snap.js and kit.js call FEEL.snapped(ok) from their tick() when this module is on the page.
+FEEL.snapped = function(ok){
+  FEEL.play(ok ? 'snap' : 'refuse');
+  later(30, () => { const c = $('.chip.snapin') || $('.ppiece.snapin'); if (ok && c && FEEL.on('snap_ring', c)){ const r = c.getBoundingClientRect(); if (r.width) ring(r.left + r.width / 2, r.top + r.height / 2, {r: Math.max(30, r.width * .6), ms: 460, w: 1.6}); } });
+};
+const popSeen = new WeakSet();
+new MutationObserver(ms => { for (const m of ms){ const el = m.target; if (!(el instanceof Element)) continue;
+  if (el.matches('#dslpop,#rpop,#cmdk,#agentlog')){ const on = el.classList.contains('on'); if (on && !popSeen.has(el)){ popSeen.add(el); FEEL.play('open'); } else if (!on && popSeen.has(el)){ popSeen.delete(el); FEEL.play('close'); } } } })
+  .observe(document.body, {subtree: true, attributes: true, attributeFilter: ['class']});
+
+// ------------------------------------------------------------------ contrast audit (tests and the theme check use it)
+// Every visible piece of HTML text in the open view: its colour against the first solid background behind it.
+// Returns the ones under WCAG AA (4.5:1, or 3:1 for text of 18.66px bold / 24px and up).
+FEEL.audit = function(root){
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const parse = s => { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const v = m[1].split(/[, /]+/).map(Number); return [v[0], v[1], v[2], v[3] == null || isNaN(v[3]) ? 1 : v[3]]; };
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  // what is behind a piece of text: the nearest solid colour, or, where a solid gradient is nearer, each of its colours (the text must clear the worst one).
+  // A see-through gradient is a texture over the colour beneath it and is looked through.
+  const bgOf = el => { let c = [0, 0, 0, 0]; for (let e = el; e && e.nodeType === 1; e = e.parentElement){ const cs = getComputedStyle(e), b = parse(cs.backgroundColor);
+      if (/gradient/.test(cs.backgroundImage)){ const stops = (cs.backgroundImage.match(/rgba?\([^)]+\)/g) || []).map(parse); if (stops.length && stops.every(x => x[3] >= .9)) return stops.map(x => c[3] ? over(c, x) : x); }
+      if (b && b[3] > 0){ c = c[3] ? over(c, b) : b; if (c[3] >= .999 || b[3] >= .999){ c = c[3] >= .999 ? c : over(c, b); break; } } } if (c[3] < .999) c = over(c, [255, 255, 255, 1]); return [c]; };
+  const ratioOf = (fg0, bg) => { const fg = over(fg0, bg), L1 = lum(fg), L2 = lum(bg); return (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05); };
+  const out = [], dimmed = [], seen = new Set(), w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()){ const t = n.nodeValue.trim(), el = n.parentElement; if (t.length < 2 || !el || seen.has(el) || el.closest('svg,script,style,[aria-hidden=true],.feel-sr,.dsl-sr,.snapsr,option')) continue; seen.add(el);
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < .05) continue; let op = 1; for (let e = el; e; e = e.parentElement) op *= +getComputedStyle(e).opacity; if (el.closest(':disabled,[aria-disabled=true]')) continue; // only a disabled control is exempt
+    const dim = op < .6; // dimmed on purpose (a faded field, a tile that stepped back): counted apart, as FEEL.audit.dimmed
+    const fg0 = parse(cs.color); if (!fg0) continue; fg0[3] *= op; const B = bgOf(el).map(c => ({c, r: ratioOf(fg0, c)})).sort((x, y) => x.r - y.r)[0], ratio = B.r;
+    const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && +cs.fontWeight >= 700);
+    if (ratio < (big ? 3 : 4.49)) (dim ? dimmed : out).push({r: ratio.toFixed(2), fg: cs.color, bg: `rgb(${B.c.slice(0, 3).map(Math.round)})`, sel: (el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : '')) + ' < ' + (el.parentElement.className || el.parentElement.id || el.parentElement.tagName), text: t.slice(0, 28)}); }
+  FEEL.audit.dimmed = dimmed; return out;
+};
+
+// ------------------------------------------------------------------ start
+function start(){
+  document.body.classList.add('feel'); paintBody();
+  if (window.SNAP) window.SNAP.sound = FEEL.sound;
+  mountCtl(); movePill(true); flowsWire(); if (hasDash && state.tab === 'dash') tileButtons(); later(400, () => movePill(true));
+  const sb = $('#snapsound'); if (sb){ sb.hidden = true; sb.classList.add('feel-gone'); } // one sound button, in the header (the piece board still owns this one, so it stays in the page, hidden)
+  if (mm){ const q = mm('(prefers-reduced-motion: reduce)'); const on = () => { paintBody(); paintCtl(); }; q.addEventListener ? q.addEventListener('change', on) : q.addListener && q.addListener(on); }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+</body>
+</html>

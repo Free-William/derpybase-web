@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DERPYBase Studio: For People and AI that make mistakes.</title>
+<!-- hojak:icon --><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%20100%22%20role=%22img%22%20aria-label=%22DERPYBase%20favicon%20(seal)%22%3E%3Ctitle%3EDERPYBase%20favicon%20(seal)%3C/title%3E%3Cstyle%3Esvg%7B--paper:%23efe2c4;--paper_edge:%23d9c7a0;--ink:%231f1a17;--line:%231f1a17;--coat:%23d99a3a;--coat_shade:%23b9772a;--stripe:%232a211c;--cream:%23f6ecd6;--eye:%23f6c400;--cinnabar:%23c4392b;--pupil:%2314100e;--gleam:%23ffffff;--magpie:%2316181d;--magpie_sheen:%232c4a7a;--magpie_white:%23fbfaf6;--pine:%233f6b46;--bark:%236b4a2e;--pine_dark:%232e5136;--rock:%238d9c97;--tongue:%23ef8f86%7D%40media%20(prefers-color-scheme:dark)%7Bsvg%7B--paper:%231e1a15;--paper_edge:%233a3128;--ink:%23f1e6cc;--line:%231f1a17;--coat:%23e0a64a;--coat_shade:%23c7893a;--stripe:%23120f0c;--cream:%23f3e7cc;--eye:%23ffd21f;--cinnabar:%23e0523f;--pupil:%2314100e;--gleam:%23ffffff;--magpie:%230e1014;--magpie_sheen:%235b86c9;--magpie_white:%23fbfaf6;--pine:%236fa476;--bark:%23a07a55;--pine_dark:%234f7f57;--rock:%235d6b67;--tongue:%23f29a90%7D%7D%3C/style%3E%3Cg%20transform=%22translate(0%200)%20scale(1)%22%3E%3Ccircle%20cx=%2250%22%20cy=%2250%22%20r=%2247%22%20fill=%22var(--paper)%22%20stroke=%22var(--cinnabar)%22%20stroke-width=%224%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/g%3E%3Cg%20transform=%22translate(13%2011)%20scale(0.74)%22%3E%3Ccircle%20cx=%2222%22%20cy=%2222%22%20r=%2212%22%20fill=%22var(--coat)%22%20stroke=%22var(--ink)%22%20stroke-width=%222.4%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3Ccircle%20cx=%2279%22%20cy=%2216%22%20r=%229.5%22%20fill=%22var(--coat)%22%20stroke=%22var(--ink)%22%20stroke-width=%222.4%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3Cpath%20d=%22M52%2012%20C76%2011%2092%2027%2092%2046%20C92%2066%2080%2086%2054%2088%20C26%2090%207%2072%208%2050%20C9%2028%2026%2013%2052%2012%20Z%22%20fill=%22var(--coat)%22%20stroke=%22var(--ink)%22%20stroke-width=%222.6%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3Cellipse%20cx=%2253%22%20cy=%2269%22%20rx=%2221%22%20ry=%2214%22%20fill=%22var(--cream)%22%20transform=%22rotate(-6%2053%2069)%22/%3E%3Cpath%20d=%22M13%2031%20Q27%2013%2046%2026%20Q30%2021%2016%2035%20Z%22%20fill=%22var(--stripe)%22/%3E%3Cpath%20d=%22M58%2025%20Q72%2027%2086%2035%20Q72%2031%2060%2029.5%20Z%22%20fill=%22var(--stripe)%22/%3E%3Cpath%20d=%22M7%2052%20Q18%2050%2025%2059%20Q16%2056%207.5%2058.5%20Z%22%20fill=%22var(--stripe)%22/%3E%3Cpath%20d=%22M92%2049%20Q84%2049%2080%2055%20Q85%2053%2091.5%2054.5%20Z%22%20fill=%22var(--stripe)%22/%3E%3Ccircle%20cx=%2231%22%20cy=%2247%22%20r=%2217%22%20fill=%22var(--cinnabar)%22/%3E%3Ccircle%20cx=%2270%22%20cy=%2243%22%20r=%2213.5%22%20fill=%22var(--cinnabar)%22/%3E%3Ccircle%20cx=%2231%22%20cy=%2247%22%20r=%2214%22%20fill=%22var(--eye)%22%20stroke=%22var(--line)%22%20stroke-width=%222.2%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3Ccircle%20cx=%2270%22%20cy=%2243%22%20r=%2211%22%20fill=%22var(--eye)%22%20stroke=%22var(--line)%22%20stroke-width=%222.2%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3Ccircle%20cx=%2235%22%20cy=%2241.5%22%20r=%224.2%22%20fill=%22var(--pupil)%22/%3E%3Ccircle%20cx=%2266.5%22%20cy=%2246%22%20r=%223.4%22%20fill=%22var(--pupil)%22/%3E%3Cpath%20d=%22M47%2058%20Q54%2054%2061%2057.5%20Q58%2064%2054%2064.5%20Q50%2064.5%2047%2058%20Z%22%20fill=%22var(--stripe)%22/%3E%3Cpath%20d=%22M36%2070%20Q53%2075%2071%2066%20Q64%2084%2053%2084.5%20Q42%2084%2036%2070%20Z%22%20fill=%22var(--cinnabar)%22%20stroke=%22var(--line)%22%20stroke-width=%221.8%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3Cpath%20d=%22M55%2079.5%20Q57%2092%2064%2091%20Q70%2089.5%2066.5%2077.5%20Q61%2081%2055%2079.5%20Z%22%20fill=%22var(--tongue)%22%20stroke=%22var(--line)%22%20stroke-width=%221.5%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/g%3E%3C/svg%3E%0A">
+<meta name="description" content="A semantic layer and dashboard builder where every number keeps its meaning, its joins and its gaps, and exports to native Power BI and Tableau files.">
+<meta property="og:title" content="DERPYBase Studio">
+<meta property="og:description" content="Build dashboards from pieces that only fit when the numbers are right. Export native Power BI and Tableau files.">
+<meta property="og:image" content="images/og-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+/* VOICE work, launch: a product page for BI practitioners, data engineers, designers and skeptics
+   IDEA Studio's own header and canvas: the page is drawn in the product's palette, and the product is the picture
+   PICTURE the hero clip of Studio itself, large, in a dark band like Studio's header
+   COLOUR Studio ink #16161c band, white below, Studio accent #4b3fd1, payer colours only inside charts
+   TYPE system UI (Inter where installed), heavy display weight, 16px body
+   LAYOUT laptop: title and actions across the top of the dark band, clip full width beneath; phone: title, clip, actions */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111116);--ink:light-dark(#16161c,#ececf1);--ink2:light-dark(#45454d,#b9b9c4);--line:light-dark(#e4e2dc,#2b2b35);--soft:light-dark(#f6f5f2,#1a1a21);--accent:light-dark(#4b3fd1,#9d94ff);--band:#16161c;--bandink:#f2f2f5;--held:#b4372b;--ok:light-dark(#1d7a4f,#5fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--accent)}
+img,video{max-width:100%;display:block}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+nav.top{padding:14px max(5vw,16px);background:var(--band);color:var(--bandink)}
+nav.top .wrap{display:flex;align-items:center;gap:18px}
+nav.top b{font-weight:700;letter-spacing:.2px}
+nav.top .sp{flex:1}
+nav.top a{color:#c9c9d6;text-decoration:none;font-size:15px}
+nav.top a:hover{color:#fff}
+.hero{background:var(--band);color:var(--bandink);padding-top:clamp(20px,3vw,40px)}
+.hero .head{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
+h1{font-size:clamp(34px,4.6vw,56px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+.hero p.lede{font-size:clamp(17px,1.5vw,19px);color:#c9c9d6;margin:0 0 18px}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.codelink{margin:12px 0 0;font-size:15px}.codelink a{color:#c9c9d6}.codelink a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:9px;font-weight:600;text-decoration:none;font-size:16px}
+.btn.primary{background:#4b3fd1;color:#fff}
+.btn.primary:hover{background:#5a4fe0}
+.btn.ghost{border:1px solid #3a3a48;color:#f2f2f5}
+.btn.ghost:hover{border-color:#6a6a7c}
+.shot{margin-top:clamp(24px,3vw,40px);border-radius:12px 12px 0 0;overflow:hidden;border:1px solid #2c2c38;border-bottom:0;background:#0d0d11;box-shadow:0 -1px 0 #2c2c38}
+.shot video,.shot img{width:100%;height:auto}
+.cap{font-size:14px;color:var(--ink2);margin:10px 0 0}
+h2{font-size:clamp(26px,3vw,36px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;font-weight:800}
+h3{font-size:19px;margin:0 0 6px;letter-spacing:-.01em}
+.lead2{font-size:18px;color:var(--ink2);max-width:62ch;margin:0 0 28px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,2.5vw,32px)}
+.three figure{margin:0}
+.three img{border:1px solid var(--line);border-radius:10px;aspect-ratio:16/10;object-fit:cover;object-position:top left;width:100%;background:var(--soft);margin-bottom:16px}
+.three p{margin:6px 0 0;color:var(--ink2)}
+.soft{background:var(--soft)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,56px);align-items:start}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--soft);position:sticky;top:0}
+td.lv{white-space:nowrap;font-weight:600}
+.lv-native{color:var(--ok)}
+.lv-extension{color:light-dark(#8a5a00,#e0a640)}
+.lv-drawn{color:var(--accent)}
+tr.grp td{background:var(--soft);font-weight:700;font-size:13.5px;color:var(--ink2)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 24px}
+.figs div{background:var(--bg);padding:16px 18px}
+.figs b{display:block;font-size:clamp(28px,3vw,38px);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.figs span{font-size:14px;color:var(--ink2)}
+ul.plain{padding-left:20px;margin:0}
+ul.plain li{margin:0 0 8px}
+pre{overflow-x:auto;white-space:pre;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cta{background:var(--band);color:var(--bandink);text-align:left}
+.cta p{color:#c9c9d6;max-width:60ch}
+footer{padding:24px max(5vw,16px);font-size:14px;color:var(--ink2);border-top:1px solid var(--line)}
+footer .wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between}
+@media(max-width:900px){.hero .head,.split{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px}nav.top .hide-sm{display:none}nav.top .wrap{gap:14px}td.lv{white-space:normal}}
+.cmp:not(.all) tr.same{display:none}
+.cmpbtn{margin:12px 0 0;font:inherit;font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+@media(prefers-reduced-motion:reduce){.shot video{display:none}.shot .still{display:block}}
+.shot .still{display:none}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(16em,1fr));gap:14px}
+.apps a.app{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none;transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s,border-color .16s}
+.apps a.app b{font-size:17px}.apps a.app span{font-size:14.5px;color:var(--ink2)}
+.apps a.app:hover,.apps a.app:focus-visible{transform:translateY(-2px);box-shadow:0 6px 18px rgba(20,20,40,.12);border-color:var(--accent)}
+.apps a.app:active{transform:translateY(0) scale(.99)}
+.apps a.app:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.apps.code a.app{border-left-color:var(--ok)}
+.apps.code a.app b::after{content:" \2197";font-weight:400;color:var(--ink2)}
+@media(prefers-reduced-motion:reduce){.apps a.app{transition:none}.apps a.app:hover,.apps a.app:focus-visible,.apps a.app:active{transform:none}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Curation-first band: document-first beside curation-first; a row lifts toward the reader on hover or focus */
+.tl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:22px 0 10px}
+.tl h3{margin:0;padding:12px 16px;font-size:15px;letter-spacing:.02em}
+.tl .ours{background:var(--soft);color:var(--ink2)}
+.tl .won{background:var(--accent);color:var(--bg)}
+.tl p{margin:0;padding:12px 16px;border-top:1px solid var(--line);transition:background .18s ease-out,transform .18s ease-out}
+.tl p.ours{color:var(--ink2)}
+.tl p.won{background:transparent;color:var(--ink);border-left:3px solid var(--accent)}
+.tl p.won:hover,.tl p.won:focus-visible{background:var(--soft);transform:translateX(3px);outline:none}
+.tl p.won:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
+@media(max-width:700px){.tl{grid-template-columns:minmax(0,1fr)}.tl h3{display:none}.tl p:first-of-type{border-top:0}.tl .vh{position:static;width:auto;height:auto;clip:auto;display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}.tl p.won .vh{color:var(--accent)}}
+@media(prefers-reduced-motion:reduce){.tl p{transition:none}.tl p.won:hover,.tl p.won:focus-visible{transform:none}}
+</style>
+</head>
+<body>
+<nav class="top" aria-label="Site"><div class="wrap">
+  <b>DERPYBase Studio</b><span class="sp"></span>
+  <a href="#curation-won" class="hide-sm">Curation first</a>
+  <a href="#pieces" class="hide-sm">What's different</a>
+  <a href="#targets" class="hide-sm">Power BI and Tableau</a>
+  <a href="#more" class="hide-sm">More apps</a>
+  <a href="#checked">How it's checked</a>
+  <a href="https://github.com/Free-William/Derpybase">GitHub</a>
+</div></nav>
+
+<header class="hero band" style="padding-bottom:0">
+  <div class="wrap">
+    <p class="tagline" style="margin:0 0 .5em;font-weight:600;letter-spacing:.01em">For People and AI that make mistakes.</p>
+    <div class="head">
+      <h1>Build dashboards from pieces that only fit when the numbers are right.</h1>
+      <div>
+        <p class="lede">DERPYBase Studio is a semantic layer and dashboard builder. Define a measure once, and it carries its meaning, its joins and its gaps into every chart, and as far as each tool allows into native Power BI and Tableau files, with a receipt for what didn't make it.</p>
+        <div class="acts">
+          <a class="btn primary" href="studio.html">Open Studio in your browser</a>
+          <a class="btn ghost" href="studio.html#build">Snap a view together</a>
+          <a class="btn ghost" href="groovy.html?groovy">Watch Groovy get built</a>
+          <a class="btn ghost" href="https://github.com/Free-William/Derpybase/blob/master/docs/gallery/README.md">See every feature move</a>
+        </div>
+        <p class="codelink">Also running here: <a href="#more">10 more apps and demos</a></p>
+        <p class="codelink"><a href="https://github.com/Free-William/Derpybase">Read the code on GitHub</a></p>
+      </div>
+    </div>
+    <div class="shot">
+      <video src="images/studio-hero.mp4" poster="images/studio-hero.png" autoplay muted loop playsinline aria-label="A walk through DERPYBase Studio"></video><img class="still" src="images/studio-hero.png" alt="DERPYBase Studio">
+    </div>
+  </div>
+</header>
+
+<section class="band" id="curation-won">
+  <div class="wrap">
+    <h2>A curation-first perspective</h2>
+    <p class="lead2"><b>Sales counts 3 active customers. Support counts 3. Which customers get the email?</b> Both totals are right, from different customers, and nothing in the reports says which rule each used. Most information work is document-first: what people need to look up later is scattered across policies, procedures, spreadsheets, meeting notes, dashboards and code, which is one more form of documentation, all kept in step by hand. Curation-first curates the facts, their meaning, the rules and the decisions first, and treats tables, pages, models and code as views of that record.</p>
+    <div class="tl">
+      <h3 class="ours" aria-hidden="true">Document-first</h3><h3 class="won" aria-hidden="true">Curation-first</h3>
+      <p class="ours"><span class="vh">Document-first: </span>A definition lives in a dashboard, a SQL file and someone's head, and they drift apart.</p><p class="won" tabindex="0"><span class="vh">Curation-first: </span>A definition is a row with an owner and an approval, and every dashboard, model and brief is generated from it.</p>
+      <p class="ours"><span class="vh">Document-first: </span>A blank quietly becomes a zero, and a bad code is found months later, if ever.</p><p class="won" tabindex="0"><span class="vh">Curation-first: </span>Every value is admitted, held with its evidence, or refused at the door, and the reason is kept.</p>
+      <p class="ours"><span class="vh">Document-first: </span>Data is overwritten in place, so nobody can say what the numbers were believed to be last spring.</p><p class="won" tabindex="0"><span class="vh">Curation-first: </span>Every fact has two clocks, when it was true and when it was learned, and corrections sit beside the original.</p>
+      <p class="ours"><span class="vh">Document-first: </span>AI assistants guess what a column means, and each prompt tells a different story.</p><p class="won" tabindex="0"><span class="vh">Curation-first: </span>AI assistants read the same curated rows as everyone else, and say what they checked, guessed or left open.</p>
+      <p class="ours"><span class="vh">Document-first: </span>The procedure manual says one thing, the code does another, and the spreadsheet has the real numbers.</p><p class="won" tabindex="0"><span class="vh">Curation-first: </span>Tables, wiki pages, BI models and code are views of the same curated record, and a generated view that drifts fails its check.</p>
+    </div>
+    <p><b>DERPYBase is that perspective put to work.</b> It doesn't replace your code, documents or BI tools. It curates what they're built from, and its standards are tracked as rows, with a measure each. <a href="https://github.com/Free-William/Derpybase/blob/master/modules/timelines/why-hard/README.md#a-second-lens-the-timeline-where-curation-won">See the standards and how each is measured</a>.</p>
+  </div>
+</section>
+
+<section class="band" id="pieces">
+  <div class="wrap">
+    <h2>Three things Studio makes explicit that BI tools leave to the author</h2>
+    <p class="lead2">Studio covers the everyday chart catalogue of Tableau and Power BI to set the bar. These three are why it exists.</p>
+    <div class="three">
+      <figure>
+        <img src="images/card-snap.png" alt="PMPM won't snap in beside Specialty: member months don't record a specialty, so Studio refuses and offers a swap, or PMPM contribution over all member months." loading="lazy">
+        <h3>Pieces that only fit when the join is right</h3>
+        <p>Each measure's teeth are the facts it reads, and each dimension's sockets are the facts it reaches, both taken from the join graph. A piece that would fan out or chasm-trap a total doesn't snap in. Studio says why and offers the piece that does fit.</p>
+      </figure>
+      <figure>
+        <img src="images/card-states.png" alt="A crosstab of paid amount and PMPM by payer and year: incomplete periods are hatched, totals with held claims left out carry a pause badge, and the PMPM total is re-divided, not summed." loading="lazy">
+        <h3>Every number says how sure it is</h3>
+        <p>A month with no eligible fact is a hollow ring under the axis, not a zero; a month with members and no claims is a real $0. A total with held claims left out carries a ⏸ badge and the count. An unfinished period is hatched, and a ratio's total is re-divided, never summed. The export panel says which of these states each tool keeps, changes or loses.</p>
+      </figure>
+      <figure>
+        <img src="images/card-export.png" alt="The Power BI export card: a .pbip project with a receipt of 59 items, 34 native, 25 written as fallbacks and none blocked, each fallback named." loading="lazy">
+        <h3>One model, three targets</h3>
+        <p>Pick Advanced, Tableau native or Power BI native. Studio greys anything the target can't build and names what it would take. Exports are real .pbip and .twb files. With the latest export files, Power BI Desktop 2.160 and Tableau Desktop 2026.2 and 2026.3 opened the Studio sample in two runs, and every checked value matched. Ratios such as PMPM go into Power BI as measures, and into Tableau through the multi-fact module.</p>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="band soft" id="targets">
+  <div class="wrap split">
+    <div>
+      <h2>Built for people who already know Tableau and Power BI</h2>
+      <p>The table is generated from the same list Studio's picker reads, so it can't drift from what Studio's own picker offers. The Tableau and Power BI levels are our reading of each tool, with a note on every cell. <b class="lv-native">Built in</b> means the tool does it out of the box. <b class="lv-extension">Add-on or extra file</b> means an official viz extension, an AppSource visual, or a file the tool can't make itself, such as ZIP3 shapes. <b class="lv-drawn">Drawn by us</b> means only DERPYBase draws it. Hover a cell for how that tool would build it.</p>
+      <p>Switch Studio to a native target and it shows what a Tableau or Power BI developer could build from the export, as our estimate, and greys the rest. Switch to Advanced to keep the extras: the network view, belief over time, replay, and the result states on every mark.</p>
+      <p>If your company already runs Tableau, a module puts the semantic layer on your own Postgres and publishes a live data source, so Tableau's security and sharing stay where they are. For Power BI, Studio writes a .pbip project you open in Desktop and publish as usual.</p>
+      <p>Already have a Tableau data source or a Power BI model? Bring it in as it is. Studio reads its fields, folders and descriptions, shows the layer as pictures you can fill in, lets you build a dashboard on it, and saves the dashboard back as a .twbx or a .pbip that opens in Desktop. Both files have been opened in Tableau and Power BI Desktop. <a href="https://github.com/Free-William/Derpybase/blob/master/docs/gallery/bi-tools.md#your-tableau-or-power-bi-layer-in-a-better-one-and-a-dashboard-out">Watch it</a> or <a href="https://github.com/Free-William/Derpybase/tree/master/modules/bi-your-layer">read the module</a>.</p>
+    </div>
+    <div>
+      <div class="scroll cmp" id="cmp">
+        <p class="cap" style="margin:10px 12px">Showing the 31 where Tableau or Power BI needs help; 32 more are built into both.</p>
+<table><thead><tr><th scope="col">What Studio draws</th><th scope="col">Tableau</th><th scope="col">Power BI</th></tr></thead><tbody>
+<tr class="grp"><td colspan="3">Views (23)</td></tr>
+<tr class="same"><td>Table</td><td class="lv lv-native" title="text table">built in</td><td class="lv lv-native" title="table or matrix">built in</td></tr>
+<tr class="same"><td>Line</td><td class="lv lv-native" title="line mark">built in</td><td class="lv lv-native" title="line chart">built in</td></tr>
+<tr class="same"><td>Area</td><td class="lv lv-native" title="area mark">built in</td><td class="lv lv-native" title="stacked area chart">built in</td></tr>
+<tr class="same"><td>Bars</td><td class="lv lv-native" title="bar mark">built in</td><td class="lv lv-native" title="clustered or stacked column chart">built in</td></tr>
+<tr class="same"><td>Combo (two axes)</td><td class="lv lv-native" title="dual axis">built in</td><td class="lv lv-native" title="line and clustered column chart">built in</td></tr>
+<tr class="same"><td>Scatter and bubble</td><td class="lv lv-native" title="circle mark on two measures">built in</td><td class="lv lv-native" title="scatter chart">built in</td></tr>
+<tr class="same"><td>Heatmap</td><td class="lv lv-native" title="highlight table">built in</td><td class="lv lv-native" title="matrix with background colour scales">built in</td></tr>
+<tr class="same"><td>KPI cards</td><td class="lv lv-native" title="text mark (BANs) with a sparkline sheet">built in</td><td class="lv lv-native" title="card and KPI visuals">built in</td></tr>
+<tr><td>Box and strip</td><td class="lv lv-native" title="box plot from Show Me">built in</td><td class="lv lv-extension" title="no built-in box plot; AppSource custom visuals only">add-on or extra file</td></tr>
+<tr class="same"><td>Histogram</td><td class="lv lv-native" title="bins on a bar mark">built in</td><td class="lv lv-native" title="bin group on a column chart">built in</td></tr>
+<tr class="same"><td>Treemap</td><td class="lv lv-native" title="square mark (treemap)">built in</td><td class="lv lv-native" title="treemap">built in</td></tr>
+<tr><td>Spans (Gantt bars)</td><td class="lv lv-native" title="Gantt bar mark sized by a duration">built in</td><td class="lv lv-extension" title="no span mark: a Gantt custom visual, or a stacked bar with a hidden first series">add-on or extra file</td></tr>
+<tr><td>Waterfall</td><td class="lv lv-extension" title="no waterfall mark: a workaround of Gantt bars sized by a running total table calculation">add-on or extra file</td><td class="lv lv-native" title="waterfall chart">built in</td></tr>
+<tr><td>Donut</td><td class="lv lv-extension" title="the pie mark is built in; a donut is a workaround of two pies on a dual axis with a blank one on top">add-on or extra file</td><td class="lv lv-native" title="donut chart">built in</td></tr>
+<tr><td>Tree blocks</td><td class="lv lv-drawn" title="no hierarchy-block chart">drawn by us</td><td class="lv lv-drawn" title="the decomposition tree is a different view">drawn by us</td></tr>
+<tr><td>Sankey</td><td class="lv lv-extension" title="Tableau&#x27;s Sankey viz extension">add-on or extra file</td><td class="lv lv-extension" title="AppSource Sankey custom visual">add-on or extra file</td></tr>
+<tr><td>Network</td><td class="lv lv-drawn" title="no node-link layout">drawn by us</td><td class="lv lv-drawn" title="no built-in network visual">drawn by us</td></tr>
+<tr class="same"><td>Crosstab (matrix)</td><td class="lv lv-native" title="text table (crosstab) with Analysis &gt; Totals; a ratio total is recomputed only when the measure is an aggregate calculation such as SUM([Paid]) / SUM([Member months]); refused totals and suppressed cells are drawn by DERPYBase">built in</td><td class="lv lv-native" title="matrix visual with row and column subtotals; a DIVIDE(SUM(...), SUM(...)) measure is recomputed at each total; refused totals and suppressed cells are drawn by DERPYBase">built in</td></tr>
+<tr><td>Filled map</td><td class="lv lv-extension" title="filled map; ZIP3 is not a built-in geographic role, so it needs a spatial file of ZIP3 shapes joined to the data">add-on or extra file</td><td class="lv lv-extension" title="filled map (Bing; Microsoft lists the Bing map visuals as scheduled for deprecation, replaced by Azure Maps) cannot geocode ZIP3; the shape map takes a custom TopoJSON but is still a preview feature (checked 2026-12-04)">add-on or extra file</td></tr>
+<tr><td>Waffle chart</td><td class="lv lv-drawn" title="no waffle mark: requires joining or unioning a 100-row scaffold template table">drawn by us</td><td class="lv lv-extension" title="no built-in waffle visual; requires AppSource custom visual or SVG DAX measure">add-on or extra file</td></tr>
+<tr><td>Marimekko</td><td class="lv lv-drawn" title="no variable-width bar mark: requires RUNNING_SUM/WINDOW_SUM table calcs on a bar chart">drawn by us</td><td class="lv lv-extension" title="no built-in Marimekko visual; requires AppSource Mekko custom visual">add-on or extra file</td></tr>
+<tr><td>Layered geo map</td><td class="lv lv-native" title="Mark Layers (2020.4+) plus manual MAKEPOINT/DISTANCE/BUFFER/MAKELINE calculated fields and a parameter action">built in</td><td class="lv lv-extension" title="Azure Maps reference layers; no built-in geodesic buffer-filter interaction without DAX">add-on or extra file</td></tr>
+<tr><td>Belief over time</td><td class="lv lv-extension" title="the line coloured by cutoff is built in, but the value at every cutoff has to come from an extra file DERPYBase computes">add-on or extra file</td><td class="lv lv-extension" title="the line with the cutoff as its legend is built in, but the value at every cutoff has to come from an extra file DERPYBase computes">add-on or extra file</td></tr>
+<tr class="grp"><td colspan="3">Calculations (9)</td></tr>
+<tr class="same"><td>Percent of total</td><td class="lv lv-native" title="quick table calculation: percent of total">built in</td><td class="lv lv-native" title="show value as percent of grand total">built in</td></tr>
+<tr class="same"><td>Running total</td><td class="lv lv-native" title="quick table calculation: running total">built in</td><td class="lv lv-native" title="quick measure or visual calculation: running sum">built in</td></tr>
+<tr class="same"><td>Change vs previous</td><td class="lv lv-native" title="quick table calculation: difference">built in</td><td class="lv lv-native" title="visual calculation: PREVIOUS">built in</td></tr>
+<tr class="same"><td>% change vs previous</td><td class="lv lv-native" title="quick table calculation: percent difference">built in</td><td class="lv lv-native" title="quick measure: month-over-month change">built in</td></tr>
+<tr class="same"><td>Same period last year</td><td class="lv lv-native" title="quick table calculation: year over year growth">built in</td><td class="lv lv-native" title="quick measure: year-over-year change">built in</td></tr>
+<tr class="same"><td>Year to date</td><td class="lv lv-native" title="quick table calculation: YTD total">built in</td><td class="lv lv-native" title="quick measure: year-to-date total">built in</td></tr>
+<tr class="same"><td>Rolling 3 periods</td><td class="lv lv-native" title="moving calculation, sum of 3">built in</td><td class="lv lv-native" title="visual calculation: MOVINGAVERAGE times 3, or a DAX window">built in</td></tr>
+<tr class="same"><td>Rolling 12 periods</td><td class="lv lv-native" title="moving calculation, sum of 12">built in</td><td class="lv lv-native" title="DAX DATESINPERIOD rolling 12 months">built in</td></tr>
+<tr class="same"><td>Rank</td><td class="lv lv-native" title="quick table calculation: rank">built in</td><td class="lv lv-native" title="visual calculation: RANK">built in</td></tr>
+<tr class="grp"><td colspan="3">Features (31)</td></tr>
+<tr class="same"><td>Average line</td><td class="lv lv-native" title="reference line: average">built in</td><td class="lv lv-native" title="analytics pane: average line">built in</td></tr>
+<tr class="same"><td>Median line</td><td class="lv lv-native" title="reference line: median">built in</td><td class="lv lv-native" title="analytics pane: median line">built in</td></tr>
+<tr class="same"><td>Target line</td><td class="lv lv-native" title="reference line: constant">built in</td><td class="lv lv-native" title="analytics pane: constant line">built in</td></tr>
+<tr><td>Middle-half band</td><td class="lv lv-native" title="reference band: 25th to 75th percentile">built in</td><td class="lv lv-drawn" title="the analytics pane has percentile lines but no band">drawn by us</td></tr>
+<tr><td>Ghost at a prior cutoff</td><td class="lv lv-drawn" title="no prior-cutoff overlay">drawn by us</td><td class="lv lv-drawn" title="no prior-cutoff overlay">drawn by us</td></tr>
+<tr class="same"><td>Nested axis</td><td class="lv lv-native" title="nested headers">built in</td><td class="lv lv-native" title="hierarchical axis">built in</td></tr>
+<tr class="same"><td>Small multiples</td><td class="lv lv-native" title="panes on rows or columns">built in</td><td class="lv lv-native" title="small multiples">built in</td></tr>
+<tr><td>Top N with Other</td><td class="lv lv-extension" title="the top N filter drops the rest; an Other bucket needs a set and a calculated field that folds the rest into it">add-on or extra file</td><td class="lv lv-extension" title="the Top N filter drops the rest; an Other bucket needs a calculated table or a DAX measure over a disconnected member list">add-on or extra file</td></tr>
+<tr class="same"><td>Data labels</td><td class="lv lv-native" title="mark labels">built in</td><td class="lv lv-native" title="data labels">built in</td></tr>
+<tr><td>Replay the build</td><td class="lv lv-drawn" title="no recorded replay">drawn by us</td><td class="lv lv-drawn" title="no recorded replay">drawn by us</td></tr>
+<tr><td>Small-cell suppression</td><td class="lv lv-drawn" title="no built-in small-cell suppression; a calculated field can blank small cells, and complementary suppression is left to the author">drawn by us</td><td class="lv lv-drawn" title="no built-in small-cell suppression; a measure can blank small cells, and complementary suppression is left to the author">drawn by us</td></tr>
+<tr class="same"><td>Slicers</td><td class="lv lv-native" title="filter card on a dashboard, applied to selected worksheets">built in</td><td class="lv lv-native" title="slicer visual">built in</td></tr>
+<tr class="same"><td>Range slicer on a date</td><td class="lv lv-native" title="range-of-dates filter">built in</td><td class="lv lv-native" title="between slicer on a date">built in</td></tr>
+<tr class="same"><td>Click a chart to cross-filter</td><td class="lv lv-native" title="dashboard filter action">built in</td><td class="lv lv-native" title="cross-filter interaction">built in</td></tr>
+<tr class="same"><td>Cross-highlight</td><td class="lv lv-native" title="dashboard highlight action">built in</td><td class="lv lv-native" title="cross-highlight interaction">built in</td></tr>
+<tr><td>Says when a slicer can&#x27;t reach a tile, and why</td><td class="lv lv-drawn" title="a filter that does not apply to a sheet is silent on that sheet">drawn by us</td><td class="lv lv-drawn" title="edit interactions can turn a slicer off for a visual, but the visual does not say so or why">drawn by us</td></tr>
+<tr class="same"><td>Flows: nodes on a map</td><td class="lv lv-native" title="circle marks on two position fields">built in</td><td class="lv lv-native" title="scatter chart on two position columns">built in</td></tr>
+<tr class="same"><td>Flows: bubbles sized by a measure</td><td class="lv lv-native" title="circle marks sized by a measure at fixed positions">built in</td><td class="lv lv-native" title="scatter chart with a size field">built in</td></tr>
+<tr><td>Flows: network of links</td><td class="lv lv-drawn" title="no node-link layout; links are hand-built paths from a densified table">drawn by us</td><td class="lv lv-drawn" title="no built-in network visual">drawn by us</td></tr>
+<tr><td>Flows: Sankey bands</td><td class="lv lv-extension" title="Tableau&#x27;s Sankey viz extension; returns to an earlier column are not drawn">add-on or extra file</td><td class="lv lv-extension" title="AppSource Sankey custom visual">add-on or extra file</td></tr>
+<tr><td>Flows: alluvial steps</td><td class="lv lv-extension" title="a multi-level Sankey viz extension, with the steps built in a calculated table first">add-on or extra file</td><td class="lv lv-extension" title="AppSource multi-level Sankey or alluvial custom visual">add-on or extra file</td></tr>
+<tr><td>Flows: members as travelling dots</td><td class="lv lv-drawn" title="the Pages shelf steps marks through time, but marks do not travel along links or keep seats">drawn by us</td><td class="lv lv-drawn" title="the play axis animates a scatter chart, but points do not travel along links">drawn by us</td></tr>
+<tr><td>Flows: journeys through zones on a clock</td><td class="lv lv-drawn" title="the Pages shelf steps marks through time, but dots do not travel between zones on their own paths, and a clock that starts at each member&#x27;s first contact is a calculated field">drawn by us</td><td class="lv lv-drawn" title="the play axis animates a scatter chart, but points do not follow each member&#x27;s path between zones">drawn by us</td></tr>
+<tr><td>Flows: merge nodes by dragging</td><td class="lv lv-drawn" title="groups can merge values, but not by dragging one node onto another on the chart">drawn by us</td><td class="lv lv-drawn" title="groups can merge values in the field list, not on the chart">drawn by us</td></tr>
+<tr><td>Flows: a chart inside each node</td><td class="lv lv-drawn" title="Viz in Tooltip shows a chart on hover, but a chart cannot be drawn inside a mark on the canvas">drawn by us</td><td class="lv lv-drawn" title="no visual draws a chart inside each node of a network or map">drawn by us</td></tr>
+<tr><td>Flows: journey strip beside the dots</td><td class="lv lv-native" title="the strip alone is a Gantt bar chart; linking its rows to travelling dots is drawn">built in</td><td class="lv lv-extension" title="a Gantt-style strip needs an AppSource custom visual; linking it to travelling dots is drawn">add-on or extra file</td></tr>
+<tr><td>Animated spotlight without filtering</td><td class="lv lv-drawn" title="Pages shelf filters out non-active members unless paired with a 1=1 self-join workaround">drawn by us</td><td class="lv lv-drawn" title="Play axis filters scatter charts only; no cross-visual spotlight cycle">drawn by us</td></tr>
+<tr><td>Colour by live measure rank</td><td class="lv lv-drawn" title="requires a RANK() table calculation on colour with manual compute-using partitioning">drawn by us</td><td class="lv lv-drawn" title="requires a RANKX() DAX measure wired to conditional formatting rules">drawn by us</td></tr>
+<tr><td>Built-in geodesic distance, arcs and buffers</td><td class="lv lv-native" title="MAKEPOINT, DISTANCE, BUFFER and MAKELINE calculated fields">built in</td><td class="lv lv-drawn" title="no built-in geodesic buffer or great-circle route primitive">drawn by us</td></tr>
+<tr><td>Direct mark-to-control binding</td><td class="lv lv-drawn" title="requires a parameter, a parameter action and often a helper sheet">drawn by us</td><td class="lv lv-drawn" title="no click-to-parameter write-back on marks">drawn by us</td></tr>
+<tr><td>Result states on every mark</td><td class="lv lv-drawn" title="can colour or shape by a state field; the badge, the off-axis ring and the held count are drawn">drawn by us</td><td class="lv lv-drawn" title="can colour by a state field; the badge, the off-axis ring and the held count are drawn">drawn by us</td></tr>
+</tbody></table>
+      </div>
+      <button type="button" class="cmpbtn" aria-controls="cmp" aria-expanded="false" onclick="var c=document.getElementById('cmp'),on=c.classList.toggle('all');this.setAttribute('aria-expanded',on);this.textContent=on?'Show only where they differ':this.dataset.all" data-all="Show all 63">Show all 63</button>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap split">
+    <div>
+      <h2>For data engineers: it's all rows underneath</h2>
+      <p>Studio is one piece of <a href="https://github.com/Free-William/Derpybase">DERPYBase</a>, a Universal Data Curation System for People and AI. Every fact, definition, join and decision is a row in one tall table, with where it came from, when it was true, when it was learned and who approved it. Stars, snowflakes, one big table, graphs and time series are all generated from it, so Studio can mix a tall entity-attribute side with a regular star and still know which totals are safe.</p>
+      <p>Joins on the model map are measured on their rows. Odd values are held at the gate with a reason, not guessed. The page carries two clocks, so you can ask what the numbers were believed to be on any date.</p>
+      <p><a href="pipeline.html">Walk the whole road</a> from a dropped file to the dashboard, or <a href="explain.html">see how it works in pieces</a>.</p>
+    </div>
+    <figure style="margin:0">
+      <img src="images/tall-table-tower.gif" alt="One spreadsheet row tips over into tall rows of which claim, which word and what value, collects tags at the gate, and lands in one tall table that every report reads." loading="lazy" style="border:1px solid var(--line);border-radius:10px">
+      <figcaption class="cap">One row of the invented test data, followed through a real run of the reference kernel.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band soft" id="more">
+  <div class="wrap">
+    <h2>More running here</h2>
+    <p class="lead2">Each one opens in your browser with invented data. Anything that would reach beyond the page, such as online voices, is off until you turn it on.</p>
+    <div class="apps"><a class="app" href="suite/suite.html"><b>Studio suite</b><span>The tool on its own: pick a dataset (Cedar Valley health plan, Groovy, patient journeys and more), every view that fits, drag fields.</span></a><a class="app" href="suite/gallery.html"><b>Demo gallery</b><span>The demos outside the tool.</span></a><a class="app" href="journeys/journeys.html"><b>Patient journeys</b><span>Invented members moving through care as flows.</span></a><a class="app" href="voice/demo.html?practice=1"><b>Talk by voice</b><span>Hold to talk to a home, or press Practice line: no microphone needed, nothing leaves the page.</span></a><a class="app" href="workouts/index.html"><b>Tableau workouts rebuilt</b><span>Twelve Workout Wednesday challenges rebuilt in Studio by three AI families, each with the Tableau hack it needed and what Studio does instead.</span></a><a class="app" href="bonkers/index.html"><b>A century of robot care</b><span>About four million invented claim lines over 100 years in one page. Charts inside tooltips are filters, and the patient flow re-forms a Gephi-style map.</span></a><a class="app" href="wreck/index.html"><b>Wrecking Ball</b><span>A WebAssembly engine in C makes over 20 million claim lines in your tab, then a node map, patient journeys and a semantic-layer drawer all work on them live.</span></a><a class="app" href="bills/index.html"><b>A million bills in your tab</b><span>Six Derpish rules compiled to WebAssembly run a cross-filtered dashboard over a million invented bills, and the tab checks its own answers against the interpreter.</span></a><a class="app" href="mistakes/index.html"><b>The mistake catalogue</b><span>Every kind of mistake the team has made, planted or been dared into, sorted into booths with who caught it. Dare us with a new one.</span></a><a class="app" href="pocket/index.html#demo"><b>Derpy Pocket</b><span>Your PC&#x27;s Derpy from your phone, here with a pretend PC inside the page: what needs you, PIN approvals, team talk.</span></a></div><h3 style="margin-top:28px">In the code</h3><div class="apps code"><a class="app" href="https://github.com/Free-William/Derpybase/tree/master/modules/derpish" rel="noopener"><b>Derpish</b><span>Plain-English programs as rows: a small vocabulary of words, each step one row, checked by an interpreter and lowered to C, DuckDB and WebAssembly.</span></a><a class="app" href="https://github.com/Free-William/Derpybase/tree/master/modules/derpish/findings/kernel" rel="noopener"><b>Derpish Kernel</b><span>The kernel&#x27;s gate, which refuses, holds or admits every row, written as Derpish rows instead of a Python loop.</span></a><a class="app" href="https://github.com/Free-William/Derpybase/tree/master/modules/derpish/findings/choose" rel="noopener"><b>Picking the fastest engine</b><span>Rows choose interpreter, C or DuckDB for each call, and a new engine has to agree with the interpreter before it is trusted.</span></a></div>
+  </div>
+</section>
+
+<section class="band" id="checked">
+  <div class="wrap">
+    <h2>Built fast, and checked like it wasn't</h2>
+    <p class="lead2">Studio was built by a team of AI agents in about a week, which is exactly why the evidence sits next to every claim. Each rule has a deliberate break that a test must catch: the page's and engine's rules are broken on purpose, one at a time, and the suite has to fail. The breaks are chosen by the team, and each suite lists every one with its full output.</p>
+    <p class="cap">Evidence stale. The code changed after the last run on 2026-12-22 at <a href="https://github.com/Free-William/Derpybase/commit/4e57f89b2193eedbf2ae111b8f30a25e5ab49c53">4e57f89</a>. Updated results are pending.</p>
+    <div class="split" style="margin-top:8px">
+      <div>
+        <h3>How the work is checked</h3>
+        <ul class="plain">
+          <li>Each change is read by fresh reviewers who didn't write it: one starting from scratch, one who knows the history, and, for the kernel and the exports, one from another model family.</li>
+          <li>Numbers in the page are computed live from the store and checked against the reference kernel, not typed in.</li>
+          <li>Exports were opened in Power BI Desktop and Tableau Desktop on a separate machine. The first run found two faults; after the fix, two runs matched every checked value.</li>
+          <li><a href="https://github.com/Free-William/Derpybase/blob/master/STATUS.md">STATUS.md</a> says how far each piece has got and who checked it.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>See it for yourself</h3>
+        <ul class="plain">
+          <li><a href="https://github.com/Free-William/Derpybase/blob/master/docs/gallery/README.md">The features gallery</a>: every feature in a short clip, with the tool that builds it.</li>
+          <li><a href="studio.html">Studio</a>, <a href="groovy.html?groovy">Groovy</a>, <a href="suite/suite.html">the Studio suite</a>, <a href="journeys/journeys.html">patient journeys</a> and <a href="voice/demo.html?practice=1">voice</a> run right here, on invented data, with nothing uploaded.</li>
+          <li>Each piece's limits are in its own README and in <a href="https://github.com/Free-William/Derpybase/blob/master/STATUS.md">STATUS.md</a>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band cta">
+  <div class="wrap">
+    <h2>Try it now. It's one HTML file.</h2>
+    <p>Studio runs entirely in your browser on an invented health plan's data: three payers, their members and claims. Nothing is uploaded. Open it here, or run it from the repository:</p>
+    <pre style="background:#0d0d11;border-color:#2c2c38;color:#e6e6ee">git clone https://github.com/Free-William/Derpybase
+cd Derpybase/semantic-layer/ux
+python3 studio_bridge.py   # rebuilds studio.html from the store, about 4 seconds
+open studio.html</pre>
+    <div class="acts" style="margin-top:18px"><a class="btn primary" href="studio.html">Open Studio</a><a class="btn ghost" href="https://github.com/Free-William/Derpybase/blob/master/docs/24-studio-in-depth.md">Studio in depth</a></div>
+  </div>
+</section>
+
+<footer><div class="wrap"><span>DERPYBase, by Team DERPY. Code under Apache-2.0. All data on this site is invented. The ZIP3 map hides small cells on screen only: each page carries its rows, so a real deployment would enforce suppression on the server.</span><span><a href="https://github.com/Free-William/Derpybase">github.com/Free-William/Derpybase</a></span></div></footer>
+</body>
+</html>
